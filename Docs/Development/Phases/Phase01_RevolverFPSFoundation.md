@@ -521,6 +521,19 @@ Third-Person Final Pose
 
 판정: **01-F Presentation 수정 자동 검증 통과 / Ready for Review**
 
+### Turn-In-Place 보완 기록 - 2026-09-20
+
+- Fab `Pistol and Rifle Locomotion Animations 1700`의 권총 Stand Turn 45 / 90 / 135 / 180도 좌우 8개를 UEFN Mannequin에서 현재 Casual 01 런타임 Skeleton으로 Retarget
+- 외부 원본, Retarget 결과와 IK Rig는 `/Game/GaspFix` 로컬 전용 경로에 유지하고 Git에서 제외
+- 정지 중 잔여각 60도 이후 같은 방향 시선 이동 12도를 확인해 Turn을 시작하고, 완료 후 잔여각 약 20도를 유지. 70도에서 멈춘 시선은 대기 시간만으로 몸을 돌리지 않음
+- 빠른 회전·반전은 현재 입력으로 몸 목표를 갱신하고 잔여각 100도 이내로 유지. 턴 clip의 고정 길이가 몸 회전 속도를 제한하지 않음
+- 몸의 실제 시각 Yaw는 `ULuxViewBodyRotationComponent`가 담당하고, Turn clip은 Force Root Lock으로 발 디딤만 재생해 이중 회전을 방지
+- Fire / Reload용 `DefaultSlot`은 기존 R21 Idle / Aim 상체 경로에 유지하고, 별도 `TurnInPlaceGroup.TurnInPlaceSlot`을 하체 Locomotion 경로에 배치해 두 Dynamic Montage가 서로 중단하지 않도록 분리
+- Turn montage는 기본 1.5배속으로 정상 재생하고 같은 방향 요청은 합침. 몸 회전 종료 후 발 동작은 마무리하며 이동·사망 또는 반대 방향의 새 Turn은 Blend Out
+- AnimBP 정적 검증 통과: `BS_Lux_Locomotion -> TurnInPlaceSlot -> BasePose`, `R21 Idle / Aim -> DefaultSlot -> spine_01 Layer`
+- UE 5.8 Development Editor 빌드, 30/60/144 FPS 네이티브 회전 테스트, 호스트/클라이언트 주도 3 Player PIE 통과. 단순 montage 존재 여부 외에 후반 프레임·발 본 이동·몸 종료 후 발 동작 완료를 검증
+- 사용자 턴 범위 커밋 승인. 값 조정·발 접지 품질 및 지연/손실 환경 검증은 후속 범위이며 전체 01-F/VB 완성 판정은 아님. 상세: `../Validation/VB01_FastTurn.md`
+
 ### 커밋 게이트
 
 권장 커밋 메시지:

@@ -18,6 +18,7 @@
 #include "Net/UnrealNetwork.h"
 #include "Player/LuxFirstPersonAnimInstance.h"
 #include "Player/LuxPlayerController.h"
+#include "Player/LuxViewBodyRotationComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Weapons/LuxRevolver.h"
 
@@ -29,11 +30,15 @@ ALuxCharacter::ALuxCharacter()
 	bUseControllerRotationRoll = false;
 	GetCharacterMovement()->bOrientRotationToMovement = false;
 	GetCapsuleComponent()->InitCapsuleSize(34.0f, 96.0f);
-	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	// Movement owns the capsule. Presentation traces use the animated Physics
+	// Asset below so nearby aim and weapon obstruction match the visible body.
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
 
 	USkeletalMeshComponent* ThirdPersonMesh = GetMesh();
 	ThirdPersonMesh->SetRelativeLocationAndRotation(FVector(0.0, 0.0, -96.0), FRotator(0.0, -90.0, 0.0));
-	ThirdPersonMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ThirdPersonMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	ThirdPersonMesh->SetCollisionResponseToAllChannels(ECR_Ignore);
+	ThirdPersonMesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 	ThirdPersonMesh->SetGenerateOverlapEvents(false);
 	ThirdPersonMesh->SetOwnerNoSee(true);
 
@@ -59,6 +64,10 @@ ALuxCharacter::ALuxCharacter()
 	RevolverAttachPoint = CreateDefaultSubobject<USceneComponent>(TEXT("RevolverAttachPoint"));
 	RevolverAttachPoint->SetupAttachment(GetCapsuleComponent());
 
+	ViewBodyRotationComponent = CreateDefaultSubobject<ULuxViewBodyRotationComponent>(
+		TEXT("ViewBodyRotationComponent")
+	);
+
 	static ConstructorHelpers::FObjectFinder<UInputMappingContext> MappingContextFinder(
 		TEXT("/Game/LUX/Input/IMC_Player.IMC_Player"));
 	static ConstructorHelpers::FObjectFinder<UInputAction> MoveActionFinder(
@@ -72,7 +81,7 @@ ALuxCharacter::ALuxCharacter()
 	static ConstructorHelpers::FObjectFinder<UInputAction> AimActionFinder(
 		TEXT("/Game/LUX/Input/IA_Aim.IA_Aim"));
 	static ConstructorHelpers::FObjectFinder<USkeletalMesh> ThirdPersonMeshFinder(
-		TEXT("/Game/SCK_Casual01/Models/Premade_Characters/MESH_PC_00.MESH_PC_00"));
+		TEXT("/Game/SCK_Casual01/Mannequin/Character/Mesh/SK_Mannequin.SK_Mannequin"));
 	static ConstructorHelpers::FClassFinder<UAnimInstance> ThirdPersonAnimClassFinder(
 		TEXT("/Game/LUX/Animation/Locomotion/ABP_LuxCharacter"));
 	static ConstructorHelpers::FObjectFinder<USkeletalMesh> FirstPersonArmsFinder(
@@ -287,6 +296,7 @@ void ALuxCharacter::ApplyDeathState()
 	GetCharacterMovement()->StopMovementImmediately();
 	GetCharacterMovement()->DisableMovement();
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	if (EquippedRevolver)
 	{
 		EquippedRevolver->StopOwnerPresentation();
@@ -485,6 +495,11 @@ void ALuxCharacter::Reload(const FInputActionValue& Value)
 	{
 		EquippedRevolver->RequestCloseCylinder();
 	}
+}
+
+ULuxViewBodyRotationComponent* ALuxCharacter::GetViewBodyRotationComponent() const
+{
+	return ViewBodyRotationComponent;
 }
 
 void ALuxCharacter::ReloadPosition1()

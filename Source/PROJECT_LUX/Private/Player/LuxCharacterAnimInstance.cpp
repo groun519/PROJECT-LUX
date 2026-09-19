@@ -1,16 +1,408 @@
 #include "Player/LuxCharacterAnimInstance.h"
 
+#include "Animation/AnimMontage.h"
+#include "Animation/AnimSequence.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "Kismet/KismetMathLibrary.h"
 #include "Player/LuxCharacter.h"
+#include "Player/LuxViewBodyRotationComponent.h"
 #include "Weapons/LuxRevolver.h"
 
 namespace
 {
 	const FName RightHandBone(TEXT("hand_r"));
+	const FName RightUpperArmBone(TEXT("upperarm_r"));
 	constexpr float AimTraceRange = 10000.0f;
+	// The camera/muzzle fixed-point solve converges in a few passes because only
+	// the muzzle offset changes. Four keeps the previous accuracy without a
+	// twelve-pass worst case on every aiming character.
+	constexpr int32 MaximumAimSolveIterations = 4;
+	constexpr float AimSolveToleranceDegrees = 0.01f;
+
+	FRotator ScaleLookRotation(const FQuat& LookRotation, float Weight)
+	{
+		return FQuat::Slerp(
+			FQuat::Identity,
+			LookRotation,
+			FMath::Clamp(Weight, 0.0f, 1.0f)
+		).GetNormalized().Rotator();
+	}
+
+	FQuat MakeMeshSpaceLookQuaternion(const FRotator& LookRotation)
+	{
+		return (
+			FQuat(
+				FVector::ForwardVector,
+				FMath::DegreesToRadians(-LookRotation.Roll)
+			)
+			* FQuat(
+				FVector::UpVector,
+				FMath::DegreesToRadians(LookRotation.Yaw)
+			)
+		).GetNormalized();
+	}
+
+	FVector ClampAimDirectionToCone(
+		const FVector& ViewForward,
+		const FVector& CandidateDirection,
+		float MaximumAngleDegrees,
+		bool& bOutClamped
+	)
+	{
+		const float ViewDot = FMath::Clamp(
+			FVector::DotProduct(ViewForward, CandidateDirection),
+			-1.0f,
+			1.0f
+		);
+		const float AngleDegrees = FMath::RadiansToDegrees(FMath::Acos(ViewDot));
+		if (AngleDegrees <= MaximumAngleDegrees)
+		{
+			return CandidateDirection;
+		}
+
+		const FVector RotationAxis = FVector::CrossProduct(
+			ViewForward,
+			CandidateDirection
+		).GetSafeNormal();
+		bOutClamped = true;
+		return RotationAxis.IsNearlyZero()
+			? ViewForward
+			: FQuat(
+				RotationAxis,
+				FMath::DegreesToRadians(MaximumAngleDegrees)
+			).RotateVector(ViewForward).GetSafeNormal();
+	}
+
+	struct FWeaponAimPoseSolution
+	{
+		FVector HandComponentLocation = FVector::ZeroVector;
+		FVector ElbowComponentLocation = FVector::ZeroVector;
+		FVector PredictedMuzzleWorldLocation = FVector::ZeroVector;
+		FQuat HandWorldRotation = FQuat::Identity;
+		FRotator WeaponAimRotation = FRotator::ZeroRotator;
+	};
+
+	struct FWeaponAimTargetSolution
+	{
+		UWorld* World = nullptr;
+		const ALuxCharacter* HitCharacter = nullptr;
+		FVector ViewForward = FVector::ForwardVector;
+		FVector TargetWorldLocation = FVector::ZeroVector;
+		float RawObstructionDistance = 0.0f;
+		bool bConvergenceClamped = false;
+	};
+
+	struct FWeaponAimPoseContext
+	{
+		float VisualBodyYaw = 0.0f;
+		float MaximumLookYaw = 0.0f;
+		FVector ShoulderComponentLocation = FVector::ZeroVector;
+		FVector HandOffsetFromShoulder = FVector::ZeroVector;
+		FVector ElbowOffsetFromShoulder = FVector::ZeroVector;
+		FVector MuzzleOffsetInHand = FVector::ZeroVector;
+		FVector HandWorldScale = FVector::OneVector;
+		FVector MeshWorldUp = FVector::UpVector;
+		FQuat VisualBodyInComponentRotation = FQuat::Identity;
+		FQuat HandToMuzzleRotation = FQuat::Identity;
+		FTransform BodyComponentTransform = FTransform::Identity;
+	};
+
+	FWeaponAimTargetSolution ResolveAimTarget(
+		const ALuxCharacter& Character,
+		const ALuxRevolver& Revolver,
+		float MinimumConvergenceDistance
+	)
+	{
+		FWeaponAimTargetSolution Result;
+		Result.World = Character.GetWorld();
+		const FVector TraceStart = Character.GetPawnViewLocation();
+		Result.ViewForward = Character.GetBaseAimRotation().Vector();
+		const FVector TraceEnd = TraceStart + Result.ViewForward * AimTraceRange;
+		FCollisionQueryParams QueryParams(
+			SCENE_QUERY_STAT(LuxThirdPersonAim),
+			true,
+			&Character
+		);
+		QueryParams.AddIgnoredActor(&Revolver);
+		FHitResult HitResult;
+		const bool bHit = Result.World && Result.World->LineTraceSingleByChannel(
+			HitResult,
+			TraceStart,
+			TraceEnd,
+			ECC_Visibility,
+			QueryParams
+		);
+		Result.HitCharacter = bHit
+			? Cast<ALuxCharacter>(HitResult.GetActor())
+			: nullptr;
+		const FVector RawAimTarget = bHit ? HitResult.ImpactPoint : TraceEnd;
+		Result.RawObstructionDistance = FVector::DotProduct(
+			RawAimTarget - TraceStart,
+			Result.ViewForward
+		);
+		// Preserve an animated character's exact surface hit. Static geometry
+		// keeps the anti-fold clamp so near walls do not collapse the arm pose.
+		const float ConvergenceDistance = Result.HitCharacter
+			? FMath::Max(Result.RawObstructionDistance, KINDA_SMALL_NUMBER)
+			: FMath::Max(
+				Result.RawObstructionDistance,
+				MinimumConvergenceDistance
+			);
+		Result.bConvergenceClamped = ConvergenceDistance
+			> Result.RawObstructionDistance + KINDA_SMALL_NUMBER;
+		Result.TargetWorldLocation = TraceStart
+			+ Result.ViewForward * ConvergenceDistance;
+		return Result;
+	}
+
+	FWeaponAimPoseSolution SolvePoseForDirection(
+		const FWeaponAimPoseContext& Context,
+		const FVector& MuzzleDirection
+	)
+	{
+		FWeaponAimPoseSolution Solution;
+		const FRotator DesiredMuzzleRotation = MuzzleDirection.Rotation();
+		Solution.WeaponAimRotation = FRotator(
+			0.0f,
+			FMath::Clamp(
+				FMath::FindDeltaAngleDegrees(
+					Context.VisualBodyYaw,
+					DesiredMuzzleRotation.Yaw
+				),
+				-Context.MaximumLookYaw,
+				Context.MaximumLookYaw
+			),
+			-FMath::Clamp(DesiredMuzzleRotation.Pitch, -50.0f, 50.0f)
+		);
+		const FQuat WeaponAimInComponentRotation = (
+			Context.VisualBodyInComponentRotation
+			* MakeMeshSpaceLookQuaternion(Solution.WeaponAimRotation)
+		).GetNormalized();
+		Solution.HandComponentLocation = Context.ShoulderComponentLocation
+			+ WeaponAimInComponentRotation.RotateVector(
+				Context.HandOffsetFromShoulder
+			);
+		Solution.ElbowComponentLocation = Context.ShoulderComponentLocation
+			+ WeaponAimInComponentRotation.RotateVector(
+				Context.ElbowOffsetFromShoulder
+			);
+		const FQuat DesiredMuzzleWorldRotation = FRotationMatrix::MakeFromXZ(
+			MuzzleDirection,
+			Context.MeshWorldUp
+		).ToQuat();
+		Solution.HandWorldRotation = (
+			DesiredMuzzleWorldRotation * Context.HandToMuzzleRotation.Inverse()
+		).GetNormalized();
+		const FVector HandWorldLocation =
+			Context.BodyComponentTransform.TransformPosition(
+				Solution.HandComponentLocation
+			);
+		const FTransform PredictedHandWorldTransform(
+			Solution.HandWorldRotation,
+			HandWorldLocation,
+			Context.HandWorldScale
+		);
+		Solution.PredictedMuzzleWorldLocation =
+			PredictedHandWorldTransform.TransformPosition(
+				Context.MuzzleOffsetInHand
+			);
+		return Solution;
+	}
+
+	FWeaponAimPoseSolution ResolveWeaponPose(
+		const FWeaponAimTargetSolution& AimTarget,
+		const FWeaponAimPoseContext& Context,
+		float MaximumParallaxDegrees,
+		float ContactClearance,
+		FVector& OutDesiredMuzzleForward,
+		bool& bInOutConvergenceClamped
+	)
+	{
+		OutDesiredMuzzleForward = AimTarget.ViewForward;
+		FWeaponAimPoseSolution Solution;
+		if (AimTarget.HitCharacter)
+		{
+			const FVector ShoulderWorldLocation =
+				Context.BodyComponentTransform.TransformPosition(
+					Context.ShoulderComponentLocation
+				);
+			OutDesiredMuzzleForward = (
+				AimTarget.TargetWorldLocation - ShoulderWorldLocation
+			).GetSafeNormal();
+			if (OutDesiredMuzzleForward.IsNearlyZero())
+			{
+				OutDesiredMuzzleForward = AimTarget.ViewForward;
+			}
+			Solution = SolvePoseForDirection(Context, OutDesiredMuzzleForward);
+			const FVector MuzzleOffsetWorld =
+				Solution.HandWorldRotation.RotateVector(
+					Context.MuzzleOffsetInHand
+				);
+			const float NaturalMuzzleReach =
+				Context.HandOffsetFromShoulder.Size()
+				+ FMath::Max(
+					FVector::DotProduct(
+						MuzzleOffsetWorld,
+						OutDesiredMuzzleForward
+					),
+					0.0f
+				);
+			const float TargetDistanceFromShoulder = FVector::DotProduct(
+				AimTarget.TargetWorldLocation - ShoulderWorldLocation,
+				OutDesiredMuzzleForward
+			);
+			const float DesiredMuzzleReach = FMath::Min(
+				NaturalMuzzleReach,
+				FMath::Max(TargetDistanceFromShoulder - ContactClearance, 0.0f)
+			);
+			Solution.PredictedMuzzleWorldLocation = ShoulderWorldLocation
+				+ OutDesiredMuzzleForward * DesiredMuzzleReach;
+			const FVector HandWorldLocation =
+				Solution.PredictedMuzzleWorldLocation - MuzzleOffsetWorld;
+			Solution.HandComponentLocation =
+				Context.BodyComponentTransform.InverseTransformPosition(
+					HandWorldLocation
+				);
+			return Solution;
+		}
+
+		for (int32 Iteration = 0; Iteration < MaximumAimSolveIterations; ++Iteration)
+		{
+			Solution = SolvePoseForDirection(Context, OutDesiredMuzzleForward);
+			const FVector CandidateDirection = (
+				AimTarget.TargetWorldLocation
+				- Solution.PredictedMuzzleWorldLocation
+			).GetSafeNormal();
+			const FVector RefinedMuzzleForward = CandidateDirection.IsNearlyZero()
+				? AimTarget.ViewForward
+				: ClampAimDirectionToCone(
+					AimTarget.ViewForward,
+					CandidateDirection,
+					MaximumParallaxDegrees,
+					bInOutConvergenceClamped
+				);
+			const float RefinementDegrees = FMath::RadiansToDegrees(
+				FMath::Acos(FMath::Clamp(
+					FVector::DotProduct(
+						OutDesiredMuzzleForward,
+						RefinedMuzzleForward
+					),
+					-1.0f,
+					1.0f
+				))
+			);
+			OutDesiredMuzzleForward = RefinedMuzzleForward;
+			if (RefinementDegrees <= AimSolveToleranceDegrees)
+			{
+				break;
+			}
+		}
+		return SolvePoseForDirection(Context, OutDesiredMuzzleForward);
+	}
+
+	float ResolveWeaponObstruction(
+		const FWeaponAimTargetSolution& AimTarget,
+		const ALuxCharacter& Character,
+		const ALuxRevolver& Revolver,
+		const FWeaponAimPoseSolution& Pose,
+		const FVector& DesiredMuzzleForward,
+		float MuzzleOffsetMagnitude,
+		float ProbeBehindMuzzle,
+		float ProbeAheadMuzzle,
+		float ProbeRadius,
+		float Clearance,
+		float MaximumPullback
+	)
+	{
+		if (!AimTarget.World)
+		{
+			return 0.0f;
+		}
+
+		const float ProbeBehindDistance = FMath::Max(
+			ProbeBehindMuzzle,
+			MuzzleOffsetMagnitude
+		);
+		const FVector ProbeStart = Pose.PredictedMuzzleWorldLocation
+			- DesiredMuzzleForward * ProbeBehindDistance;
+		const FVector ProbeEnd = Pose.PredictedMuzzleWorldLocation
+			+ DesiredMuzzleForward * ProbeAheadMuzzle;
+		FCollisionQueryParams QueryParams(
+			SCENE_QUERY_STAT(LuxThirdPersonWeaponObstruction),
+			false,
+			&Character
+		);
+		QueryParams.AddIgnoredActor(&Revolver);
+		if (AimTarget.HitCharacter)
+		{
+			QueryParams.AddIgnoredActor(AimTarget.HitCharacter);
+		}
+		FHitResult ObstructionHit;
+		if (!AimTarget.World->SweepSingleByChannel(
+			ObstructionHit,
+			ProbeStart,
+			ProbeEnd,
+			FQuat::Identity,
+			ECC_Visibility,
+			FCollisionShape::MakeSphere(ProbeRadius),
+			QueryParams
+		))
+		{
+			return 0.0f;
+		}
+
+		const float AvailableMuzzleDistance = FMath::Max(
+			0.0f,
+			ObstructionHit.Distance - Clearance
+		);
+		return FMath::Clamp(
+			ProbeBehindDistance - AvailableMuzzleDistance,
+			0.0f,
+			MaximumPullback
+		);
+	}
+
+	void SmoothWeaponPose(
+		const FWeaponAimPoseSolution& TargetPose,
+		const FQuat& TargetHandRotation,
+		float DeltaSeconds,
+		float ResponseSpeed,
+		FVector& InOutHandLocation,
+		FVector& InOutElbowLocation,
+		FQuat& InOutHandRotation,
+		bool& bInOutInitialized
+	)
+	{
+		if (!bInOutInitialized || DeltaSeconds <= 0.0f)
+		{
+			InOutHandLocation = TargetPose.HandComponentLocation;
+			InOutElbowLocation = TargetPose.ElbowComponentLocation;
+			InOutHandRotation = TargetHandRotation;
+			bInOutInitialized = true;
+			return;
+		}
+
+		const float BlendAlpha = 1.0f - FMath::Exp(
+			-ResponseSpeed * DeltaSeconds
+		);
+		InOutHandLocation = FMath::Lerp(
+			InOutHandLocation,
+			TargetPose.HandComponentLocation,
+			BlendAlpha
+		);
+		InOutElbowLocation = FMath::Lerp(
+			InOutElbowLocation,
+			TargetPose.ElbowComponentLocation,
+			BlendAlpha
+		);
+		InOutHandRotation = FQuat::Slerp(
+			InOutHandRotation,
+			TargetHandRotation,
+			BlendAlpha
+		).GetNormalized();
+	}
 }
 
 void ULuxCharacterAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
@@ -20,25 +412,60 @@ void ULuxCharacterAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	const APawn* Pawn = TryGetPawnOwner();
 	if (!IsValid(Pawn))
 	{
-		Speed = 0.0f;
-		Direction = 0.0f;
-		RevolverUpperBodyWeight = 0.0f;
-		RevolverAimWeight = 0.0f;
-		Spine01AimRotation = FRotator::ZeroRotator;
-		Spine02AimRotation = FRotator::ZeroRotator;
-		Spine03AimRotation = FRotator::ZeroRotator;
-		RightHandAimRotation = FRotator::ZeroRotator;
-		NeckLookRotation = FRotator::ZeroRotator;
-		HeadLookRotation = FRotator::ZeroRotator;
-		SmoothedLookRotation = FRotator::ZeroRotator;
-		AimTargetWorldLocation = FVector::ZeroVector;
-		MuzzleAimErrorDegrees = 0.0f;
-		RawAimObstructionDistance = 0.0f;
-		bAimConvergenceClamped = false;
+		ResetPresentationState();
 		return;
 	}
 
-	FVector HorizontalVelocity = Pawn->GetVelocity();
+	const ALuxCharacter* Character = Cast<ALuxCharacter>(Pawn);
+	const ULuxViewBodyRotationComponent* ViewBodyRotation =
+		Character ? Character->GetViewBodyRotationComponent() : nullptr;
+	UpdateLocomotion(*Pawn, Character, ViewBodyRotation);
+	UpdatePresentationWeights(Character, DeltaSeconds);
+	UpdateTurnInPlace(Character, ViewBodyRotation);
+	UpdateLookPresentation(Character, DeltaSeconds);
+	UpdateWeaponPresentation(Character, DeltaSeconds);
+}
+
+void ULuxCharacterAnimInstance::ResetPresentationState()
+{
+	Speed = 0.0f;
+	Direction = 0.0f;
+	RootYawOffset = 0.0f;
+	ViewBodyResidualYaw = 0.0f;
+	RevolverUpperBodyWeight = 0.0f;
+	RevolverAimWeight = 0.0f;
+	TorsoLookShare = 0.0f;
+	Spine01AimRotation = FRotator::ZeroRotator;
+	Spine02AimRotation = FRotator::ZeroRotator;
+	Spine03AimRotation = FRotator::ZeroRotator;
+	WeaponAimRotation = FRotator::ZeroRotator;
+	RightClavicleAimRotation = FRotator::ZeroRotator;
+	WeaponArmIKWeight = 0.0f;
+	WeaponObstructionAlpha = 0.0f;
+	RightHandIKEffectorLocation = FVector::ZeroVector;
+	RightElbowIKTargetLocation = FVector::ZeroVector;
+	RightHandAimRotation = FRotator::ZeroRotator;
+	NeckLookRotation = FRotator::ZeroRotator;
+	HeadLookRotation = FRotator::ZeroRotator;
+	SmoothedHeadLookRotation = FRotator::ZeroRotator;
+	SmoothedTorsoLookRotation = FRotator::ZeroRotator;
+	bLookFrameInitialized = false;
+	SmoothedWeaponObstructionPullback = 0.0f;
+	bWeaponArmIKSmoothingInitialized = false;
+	AimTargetWorldLocation = FVector::ZeroVector;
+	MuzzleAimErrorDegrees = 0.0f;
+	RawAimObstructionDistance = 0.0f;
+	bAimConvergenceClamped = false;
+	StopTurnInPlace(TurnInPlaceBlendOutTime);
+}
+
+void ULuxCharacterAnimInstance::UpdateLocomotion(
+	const APawn& Pawn,
+	const ALuxCharacter* Character,
+	const ULuxViewBodyRotationComponent* ViewBodyRotation
+)
+{
+	FVector HorizontalVelocity = Pawn.GetVelocity();
 	HorizontalVelocity.Z = 0.0f;
 	Speed = HorizontalVelocity.Size();
 
@@ -48,12 +475,36 @@ void ULuxCharacterAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	}
 	else
 	{
-		const FVector LocalVelocity = Pawn->GetActorQuat().UnrotateVector(HorizontalVelocity);
+		const float MovementReferenceYaw = ViewBodyRotation
+			? ViewBodyRotation->GetVisualBodyYaw()
+			: Pawn.GetActorRotation().Yaw;
+		const FVector LocalVelocity = FRotator(
+			0.0f,
+			MovementReferenceYaw,
+			0.0f
+		).UnrotateVector(HorizontalVelocity);
 		Direction = FMath::RadiansToDegrees(FMath::Atan2(LocalVelocity.Y, LocalVelocity.X));
 	}
 
-	const ALuxCharacter* Character = Cast<ALuxCharacter>(Pawn);
-	const bool bUseRevolverUpperBody = Character && !Character->IsDead();
+	RootYawOffset = Character && ViewBodyRotation && !Character->IsDead()
+		? FMath::FindDeltaAngleDegrees(
+			Character->GetActorRotation().Yaw,
+			ViewBodyRotation->GetVisualBodyYaw()
+		)
+		: 0.0f;
+	ViewBodyResidualYaw = Character && ViewBodyRotation && !Character->IsDead()
+		? ViewBodyRotation->GetViewBodyResidualYaw()
+		: 0.0f;
+}
+
+void ULuxCharacterAnimInstance::UpdatePresentationWeights(
+	const ALuxCharacter* Character,
+	float DeltaSeconds
+)
+{
+	const bool bUseRevolverUpperBody = Character
+		&& !Character->IsDead()
+		&& Character->GetEquippedRevolver();
 	RevolverUpperBodyWeight = FMath::FInterpTo(
 		RevolverUpperBodyWeight,
 		bUseRevolverUpperBody ? 1.0f : 0.0f,
@@ -66,59 +517,268 @@ void ULuxCharacterAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 		DeltaSeconds,
 		12.0f
 	);
+}
 
-	const FRotator AimDelta = Character
+void ULuxCharacterAnimInstance::UpdateLookPresentation(
+	const ALuxCharacter* Character,
+	float DeltaSeconds
+)
+{
+	const ULuxViewBodyRotationComponent* ViewBody = Character
+		? Character->GetViewBodyRotationComponent() : nullptr;
+	const float BodyYaw = ViewBody ? ViewBody->GetVisualBodyYaw()
+		: (Character ? Character->GetActorRotation().Yaw : 0.0f);
+	if (bLookFrameInitialized)
+	{
+		// History is body-relative: transport it when the parent turns instead
+		// of applying yesterday's local yaw on top of today's body rotation.
+		const float BodyDelta = FMath::FindDeltaAngleDegrees(PreviousLookBodyYaw, BodyYaw);
+		SmoothedHeadLookRotation.Yaw = FRotator::NormalizeAxis(SmoothedHeadLookRotation.Yaw - BodyDelta);
+		SmoothedTorsoLookRotation.Yaw = FRotator::NormalizeAxis(SmoothedTorsoLookRotation.Yaw - BodyDelta);
+	}
+	PreviousLookBodyYaw = BodyYaw;
+	bLookFrameInitialized = true;
+	const FRotator ActorRelativeAimDelta = Character
 		? UKismetMathLibrary::NormalizedDeltaRotator(
 			Character->GetBaseAimRotation(),
 			Character->GetActorRotation()
 		)
 		: FRotator::ZeroRotator;
-	const float ClampedLookPitch = FMath::Clamp(AimDelta.Pitch, -50.0f, 50.0f);
-	const float ClampedLookYaw = FMath::Clamp(AimDelta.Yaw, -60.0f, 60.0f);
+	const float ClampedLookPitch = FMath::Clamp(
+		ActorRelativeAimDelta.Pitch,
+		-50.0f,
+		50.0f
+	);
+	const float ClampedLookYaw = FMath::Clamp(
+		ViewBodyResidualYaw,
+		-MaximumLookYaw,
+		MaximumLookYaw
+	);
 	// CharacterMesh0 is yawed -90 degrees relative to the actor. In mesh component
 	// space, camera pitch therefore rotates around -X (Roll), while Yaw remains Z.
 	const FRotator TargetLookRotation(0.0f, ClampedLookYaw, -ClampedLookPitch);
-	SmoothedLookRotation = FMath::RInterpTo(
-		SmoothedLookRotation,
+	SmoothedHeadLookRotation = FMath::RInterpTo(
+		SmoothedHeadLookRotation,
 		TargetLookRotation,
 		DeltaSeconds,
-		10.0f
+		HeadLookResponseSpeed
 	);
+	SmoothedTorsoLookRotation = FMath::RInterpTo(
+		SmoothedTorsoLookRotation,
+		TargetLookRotation,
+		DeltaSeconds,
+		TorsoLookResponseSpeed
+	);
+	SmoothedHeadLookRotation.Yaw = FMath::Clamp(SmoothedHeadLookRotation.Yaw, -MaximumLookYaw, MaximumLookYaw);
+	SmoothedTorsoLookRotation.Yaw = FMath::Clamp(SmoothedTorsoLookRotation.Yaw, -MaximumLookYaw, MaximumLookYaw);
 
-	// While aiming, move most of the view delta into the torso so the arm does
-	// not solve the entire correction at the wrist. Outside ADS the head keeps
-	// the full look response used by the locomotion presentation.
-	Spine01AimRotation = SmoothedLookRotation * 0.15f;
-	Spine02AimRotation = SmoothedLookRotation * 0.20f;
-	Spine03AimRotation = SmoothedLookRotation * 0.25f;
-	const float HeadLookShare = 1.0f - (0.60f * RevolverAimWeight);
-	NeckLookRotation = SmoothedLookRotation * (0.35f * HeadLookShare);
-	HeadLookRotation = SmoothedLookRotation * (0.65f * HeadLookShare);
+	const FQuat TargetLookQuaternion = MakeMeshSpaceLookQuaternion(
+		TargetLookRotation
+	);
+	const float LookAngleDegrees = FMath::RadiansToDegrees(
+		TargetLookQuaternion.GetAngle()
+	);
+	const float ParticipationRange = FMath::Max(
+		TorsoLookFullParticipationAngle - TorsoLookParticipationStartAngle,
+		KINDA_SMALL_NUMBER
+	);
+	const float RawParticipationAlpha = FMath::Clamp(
+		(LookAngleDegrees - TorsoLookParticipationStartAngle)
+			/ ParticipationRange,
+		0.0f,
+		1.0f
+	);
+	const float ParticipationAlpha = RawParticipationAlpha
+		* RawParticipationAlpha
+		* (3.0f - 2.0f * RawParticipationAlpha);
+	const float RelaxedTorsoLookShare = FMath::Lerp(
+		RelaxedMinimumTorsoLookShare,
+		RelaxedMaximumTorsoLookShare,
+		ParticipationAlpha
+	);
+	const float TargetTorsoLookShare = FMath::Lerp(
+		RelaxedTorsoLookShare,
+		FMath::Max(RelaxedTorsoLookShare, AimingTorsoLookShare),
+		RevolverAimWeight
+	);
+	TorsoLookShare = FMath::FInterpTo(
+		TorsoLookShare,
+		TargetTorsoLookShare,
+		DeltaSeconds,
+		TorsoLookResponseSpeed
+	);
+	TorsoLookShare = FMath::Clamp(TorsoLookShare, 0.0f, 1.0f);
 
-	UpdateRightHandAim(Character);
+	// Spine, neck, and head consume a single look budget. The head reacts first;
+	// the torso follows on its own response while participating more at large
+	// look angles and during ADS.
+	const FQuat HeadLookQuaternion = MakeMeshSpaceLookQuaternion(
+		SmoothedHeadLookRotation
+	);
+	const FQuat TorsoLookQuaternion = MakeMeshSpaceLookQuaternion(
+		SmoothedTorsoLookRotation
+	);
+	Spine01AimRotation = ScaleLookRotation(
+		TorsoLookQuaternion,
+		TorsoLookShare * 0.25f
+	);
+	Spine02AimRotation = ScaleLookRotation(
+		TorsoLookQuaternion,
+		TorsoLookShare * 0.30f
+	);
+	Spine03AimRotation = ScaleLookRotation(
+		TorsoLookQuaternion,
+		TorsoLookShare * 0.45f
+	);
+	const float HeadLookShare = 1.0f - TorsoLookShare;
+	NeckLookRotation = ScaleLookRotation(
+		HeadLookQuaternion,
+		0.35f * HeadLookShare
+	);
+	HeadLookRotation = ScaleLookRotation(
+		HeadLookQuaternion,
+		0.65f * HeadLookShare
+	);
 }
 
-void ULuxCharacterAnimInstance::UpdateRightHandAim(const ALuxCharacter* Character)
+void ULuxCharacterAnimInstance::UpdateWeaponPresentation(
+	const ALuxCharacter* Character,
+	float DeltaSeconds
+)
 {
-	USkeletalMeshComponent* BodyMesh = GetSkelMeshComponent();
-	if (!Character || !BodyMesh || !BodyMesh->DoesSocketExist(RightHandBone))
+	UpdateWeaponAim(Character, DeltaSeconds);
+	// A relaxed look is attention only. It must not steer the right clavicle or
+	// revolver; ADS explicitly opts the weapon chain into the aim direction.
+	RightClavicleAimRotation = RevolverAimWeight > KINDA_SMALL_NUMBER
+		? ScaleLookRotation(
+			MakeMeshSpaceLookQuaternion(WeaponAimRotation),
+			AimingRightClavicleAimShare
+				* RevolverAimWeight
+				* RevolverUpperBodyWeight
+		)
+		: FRotator::ZeroRotator;
+}
+
+UAnimSequence* ULuxCharacterAnimInstance::ResolveTurnInPlaceSequence(
+	float SignedTurnAngle
+) const
+{
+	const bool bTurnRight = SignedTurnAngle > 0.0f;
+	const float AbsoluteAngle = FMath::Abs(SignedTurnAngle);
+	const TSoftObjectPtr<UAnimSequence>* Sequence = nullptr;
+	if (AbsoluteAngle < 67.5f)
 	{
-		RightHandAimRotation = FRotator::ZeroRotator;
-		AimTargetWorldLocation = FVector::ZeroVector;
-		MuzzleAimErrorDegrees = 0.0f;
-		RawAimObstructionDistance = 0.0f;
-		bAimConvergenceClamped = false;
+		Sequence = bTurnRight ? &Turn45Right : &Turn45Left;
+	}
+	else if (AbsoluteAngle < 112.5f)
+	{
+		Sequence = bTurnRight ? &Turn90Right : &Turn90Left;
+	}
+	else if (AbsoluteAngle < 157.5f)
+	{
+		Sequence = bTurnRight ? &Turn135Right : &Turn135Left;
+	}
+	else
+	{
+		Sequence = bTurnRight ? &Turn180Right : &Turn180Left;
+	}
+	return Sequence ? Sequence->LoadSynchronous() : nullptr;
+}
+
+void ULuxCharacterAnimInstance::StopTurnInPlace(float BlendOutSeconds)
+{
+	if (ActiveTurnInPlaceMontage && Montage_IsActive(ActiveTurnInPlaceMontage))
+	{
+		Montage_Stop(BlendOutSeconds, ActiveTurnInPlaceMontage);
+	}
+	ActiveTurnInPlaceMontage = nullptr;
+	ActiveTurnInPlaceDirection = 0.0f;
+}
+
+void ULuxCharacterAnimInstance::UpdateTurnInPlace(
+	const ALuxCharacter* Character,
+	const ULuxViewBodyRotationComponent* ViewBodyRotation
+)
+{
+	const bool bCanPlayTurn = Character
+		&& !Character->IsDead()
+		&& ViewBodyRotation
+		&& Speed < TurnInPlaceCancelSpeed;
+	if (!bCanPlayTurn)
+	{
+		StopTurnInPlace(TurnInPlaceBlendOutTime);
 		return;
 	}
 
-	const FTransform HandWorldTransform = BodyMesh->GetSocketTransform(
-		RightHandBone,
-		RTS_World
+	const bool bBodyTurning = ViewBodyRotation->IsTurnInPlaceActive();
+	const float TurnDirection = FMath::Sign(ViewBodyRotation->GetActiveTurnInPlaceAngle());
+	if (ActiveTurnInPlaceMontage && Montage_IsActive(ActiveTurnInPlaceMontage))
+	{
+		// Coalesce same-direction requests. Even if the body settles first, let
+		// the foot step finish on its own clock instead of cutting it mid-stride.
+		if (!bBodyTurning || TurnDirection == ActiveTurnInPlaceDirection)
+		{
+			return;
+		}
+		StopTurnInPlace(TurnInPlaceBlendOutTime);
+	}
+	if (!bBodyTurning)
+	{
+		return;
+	}
+
+	UAnimSequence* Sequence = ResolveTurnInPlaceSequence(
+		ViewBodyRotation->GetActiveTurnInPlaceAngle()
 	);
-	RightHandAimRotation = BodyMesh->GetSocketTransform(
-		RightHandBone,
-		RTS_Component
-	).Rotator();
+	if (!Sequence)
+	{
+		return;
+	}
+
+	StopTurnInPlace(TurnInPlaceBlendOutTime);
+	ActiveTurnInPlaceMontage = PlaySlotAnimationAsDynamicMontage(
+		Sequence,
+		TurnInPlaceSlotName,
+		TurnInPlaceBlendInTime,
+		TurnInPlaceBlendOutTime,
+		TurnInPlacePlayRate,
+		1
+	);
+	if (ActiveTurnInPlaceMontage)
+	{
+		// Root lock leaves yaw ownership with ViewBody. A continuing turn starts
+		// another complete step only after this clip reaches its natural blend-out.
+		ActiveTurnInPlaceDirection = TurnDirection;
+	}
+}
+
+void ULuxCharacterAnimInstance::UpdateWeaponAim(
+	const ALuxCharacter* Character,
+	float DeltaSeconds
+)
+{
+	USkeletalMeshComponent* BodyMesh = GetSkelMeshComponent();
+	WeaponAimRotation = FRotator::ZeroRotator;
+	WeaponArmIKWeight = 0.0f;
+	WeaponObstructionAlpha = 0.0f;
+	RightHandAimRotation = FRotator::ZeroRotator;
+	RightHandIKEffectorLocation = FVector::ZeroVector;
+	RightElbowIKTargetLocation = FVector::ZeroVector;
+	AimTargetWorldLocation = FVector::ZeroVector;
+	MuzzleAimErrorDegrees = 0.0f;
+	RawAimObstructionDistance = 0.0f;
+	bAimConvergenceClamped = false;
+	if (
+		!Character
+		|| !BodyMesh
+		|| !BodyMesh->DoesSocketExist(RightUpperArmBone)
+		|| !BodyMesh->DoesSocketExist(RightHandBone)
+	)
+	{
+		SmoothedWeaponObstructionPullback = 0.0f;
+		bWeaponArmIKSmoothingInitialized = false;
+		return;
+	}
 
 	const ALuxRevolver* Revolver = Character->GetEquippedRevolver();
 	FTransform MuzzleWorldTransform;
@@ -128,84 +788,141 @@ void ULuxCharacterAnimInstance::UpdateRightHandAim(const ALuxCharacter* Characte
 		|| !Revolver->GetThirdPersonMuzzleTransform(MuzzleWorldTransform)
 	)
 	{
-		AimTargetWorldLocation = FVector::ZeroVector;
-		MuzzleAimErrorDegrees = 0.0f;
-		RawAimObstructionDistance = 0.0f;
-		bAimConvergenceClamped = false;
+		SmoothedWeaponObstructionPullback = 0.0f;
+		bWeaponArmIKSmoothingInitialized = false;
 		return;
 	}
-
-	const FVector TraceStart = Character->GetPawnViewLocation();
-	const FVector ViewForward = Character->GetBaseAimRotation().Vector();
-	const FVector TraceEnd = TraceStart + ViewForward * AimTraceRange;
-	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(LuxThirdPersonAim), true, Character);
-	QueryParams.AddIgnoredActor(Revolver);
-	FHitResult HitResult;
-	UWorld* World = Character->GetWorld();
-	const bool bHit = World && World->LineTraceSingleByChannel(
-		HitResult,
-		TraceStart,
-		TraceEnd,
-		ECC_Visibility,
-		QueryParams
+	WeaponArmIKWeight = RevolverAimWeight;
+	const FTransform HandWorldTransform = BodyMesh->GetSocketTransform(
+		RightHandBone,
+		RTS_World
 	);
-	const FVector RawAimTarget = bHit ? HitResult.ImpactPoint : TraceEnd;
-	RawAimObstructionDistance = FVector::DotProduct(RawAimTarget - TraceStart, ViewForward);
-	const float PresentationConvergenceDistance = FMath::Max(
-		RawAimObstructionDistance,
+
+	const FWeaponAimTargetSolution AimTarget = ResolveAimTarget(
+		*Character,
+		*Revolver,
 		MinimumAimConvergenceDistance
 	);
-	bAimConvergenceClamped = PresentationConvergenceDistance > RawAimObstructionDistance + KINDA_SMALL_NUMBER;
-	AimTargetWorldLocation = TraceStart + ViewForward * PresentationConvergenceDistance;
+	AimTargetWorldLocation = AimTarget.TargetWorldLocation;
+	RawAimObstructionDistance = AimTarget.RawObstructionDistance;
+	bAimConvergenceClamped = AimTarget.bConvergenceClamped;
 
-	const FVector MuzzleForward = MuzzleWorldTransform.GetUnitAxis(EAxis::X);
-	FVector DesiredMuzzleForward = (
-		AimTargetWorldLocation - MuzzleWorldTransform.GetLocation()
-	).GetSafeNormal();
-	if (DesiredMuzzleForward.IsNearlyZero())
-	{
-		MuzzleAimErrorDegrees = 0.0f;
-		return;
-	}
-
-	const float ViewDot = FMath::Clamp(
-		FVector::DotProduct(ViewForward, DesiredMuzzleForward),
-		-1.0f,
-		1.0f
+	const ULuxViewBodyRotationComponent* ViewBodyRotation =
+		Character->GetViewBodyRotationComponent();
+	FWeaponAimPoseContext PoseContext;
+	PoseContext.VisualBodyYaw = ViewBodyRotation
+		? ViewBodyRotation->GetVisualBodyYaw()
+		: Character->GetActorRotation().Yaw;
+	PoseContext.MaximumLookYaw = MaximumLookYaw;
+	PoseContext.VisualBodyInComponentRotation = FQuat(
+		FVector::UpVector,
+		FMath::DegreesToRadians(RootYawOffset)
 	);
-	const float ParallaxDegrees = FMath::RadiansToDegrees(FMath::Acos(ViewDot));
-	if (ParallaxDegrees > MaximumAimParallaxDegrees)
-	{
-		const FVector RotationAxis = FVector::CrossProduct(
-			ViewForward,
-			DesiredMuzzleForward
-		).GetSafeNormal();
-		DesiredMuzzleForward = RotationAxis.IsNearlyZero()
-			? ViewForward
-			: FQuat(
-				RotationAxis,
-				FMath::DegreesToRadians(MaximumAimParallaxDegrees)
-			).RotateVector(ViewForward).GetSafeNormal();
-		bAimConvergenceClamped = true;
-	}
+	PoseContext.ShoulderComponentLocation = BodyMesh->GetSocketTransform(
+		RightUpperArmBone,
+		RTS_Component
+	).GetLocation();
+	PoseContext.HandOffsetFromShoulder = AimHandOffsetFromShoulder;
+	PoseContext.ElbowOffsetFromShoulder = AimElbowPoleOffsetFromShoulder;
+	PoseContext.HandToMuzzleRotation = (
+		HandWorldTransform.GetRotation().Inverse()
+		* MuzzleWorldTransform.GetRotation()
+	).GetNormalized();
+	PoseContext.MuzzleOffsetInHand = HandWorldTransform.InverseTransformPosition(
+		MuzzleWorldTransform.GetLocation()
+	);
+	PoseContext.HandWorldScale = HandWorldTransform.GetScale3D();
+	PoseContext.MeshWorldUp = BodyMesh->GetUpVector();
+	PoseContext.BodyComponentTransform = BodyMesh->GetComponentTransform();
 
+	FVector DesiredMuzzleForward = AimTarget.ViewForward;
+	FWeaponAimPoseSolution Solution = ResolveWeaponPose(
+		AimTarget,
+		PoseContext,
+		MaximumAimParallaxDegrees,
+		WeaponObstructionProbeRadius + WeaponObstructionClearance,
+		DesiredMuzzleForward,
+		bAimConvergenceClamped
+	);
+
+	// Resolve collision from the un-obstructed pose only. The pulled-back hand
+	// never feeds the next frame's sweep, preventing the contact oscillation that
+	// occurs when IK output is reused as collision input.
+	const float TargetObstructionPullback = ResolveWeaponObstruction(
+		AimTarget,
+		*Character,
+		*Revolver,
+		Solution,
+		DesiredMuzzleForward,
+		PoseContext.MuzzleOffsetInHand.Size(),
+		WeaponObstructionProbeBehindMuzzle,
+		WeaponObstructionProbeAheadMuzzle,
+		WeaponObstructionProbeRadius,
+		WeaponObstructionClearance,
+		MaximumWeaponObstructionPullback
+	);
+	const float ObstructionResponseSpeed =
+		TargetObstructionPullback > SmoothedWeaponObstructionPullback
+			? WeaponObstructionEnterSpeed
+			: WeaponObstructionReleaseSpeed;
+	SmoothedWeaponObstructionPullback = FMath::FInterpConstantTo(
+		SmoothedWeaponObstructionPullback,
+		TargetObstructionPullback,
+		DeltaSeconds,
+		ObstructionResponseSpeed
+	);
+	WeaponObstructionAlpha = MaximumWeaponObstructionPullback > SMALL_NUMBER
+		? FMath::Clamp(
+			SmoothedWeaponObstructionPullback
+				/ MaximumWeaponObstructionPullback,
+			0.0f,
+			1.0f
+		)
+		: 0.0f;
+	const FVector HandPullbackWorld =
+		-DesiredMuzzleForward * SmoothedWeaponObstructionPullback;
+	Solution.HandComponentLocation +=
+		PoseContext.BodyComponentTransform.InverseTransformVectorNoScale(
+			HandPullbackWorld
+		);
+
+	WeaponAimRotation = Solution.WeaponAimRotation;
+	const FQuat TargetRightHandAimRotation = (
+		BodyMesh->GetComponentQuat().Inverse()
+		* Solution.HandWorldRotation
+	).GetNormalized();
+	const FQuat CurrentComponentRotation = BodyMesh->GetComponentQuat();
+	if (bWeaponArmIKSmoothingInitialized)
+	{
+		const FQuat PreviousToCurrent = (
+			CurrentComponentRotation.Inverse() * PreviousWeaponComponentRotation
+		).GetNormalized();
+		SmoothedRightHandIKEffectorLocation = PreviousToCurrent.RotateVector(SmoothedRightHandIKEffectorLocation);
+		SmoothedRightElbowIKTargetLocation = PreviousToCurrent.RotateVector(SmoothedRightElbowIKTargetLocation);
+		SmoothedRightHandAimRotation = (PreviousToCurrent * SmoothedRightHandAimRotation).GetNormalized();
+	}
+	PreviousWeaponComponentRotation = CurrentComponentRotation;
+	SmoothWeaponPose(
+		Solution,
+		TargetRightHandAimRotation,
+		DeltaSeconds,
+		WeaponArmIKResponseSpeed,
+		SmoothedRightHandIKEffectorLocation,
+		SmoothedRightElbowIKTargetLocation,
+		SmoothedRightHandAimRotation,
+		bWeaponArmIKSmoothingInitialized
+	);
+	RightHandIKEffectorLocation = SmoothedRightHandIKEffectorLocation;
+	RightElbowIKTargetLocation = SmoothedRightElbowIKTargetLocation;
+	RightHandAimRotation = SmoothedRightHandAimRotation.Rotator();
 	MuzzleAimErrorDegrees = FMath::RadiansToDegrees(
 		FMath::Acos(FMath::Clamp(
-			FVector::DotProduct(MuzzleForward, DesiredMuzzleForward),
+			FVector::DotProduct(
+				MuzzleWorldTransform.GetUnitAxis(EAxis::X),
+				DesiredMuzzleForward
+			),
 			-1.0f,
 			1.0f
 		))
 	);
-
-	const FQuat DesiredMuzzleWorldRotation = FRotationMatrix::MakeFromXZ(
-		DesiredMuzzleForward,
-		MuzzleWorldTransform.GetUnitAxis(EAxis::Z)
-	).ToQuat();
-	const FQuat HandToMuzzleRotation =
-		HandWorldTransform.GetRotation().Inverse() * MuzzleWorldTransform.GetRotation();
-	const FQuat DesiredHandWorldRotation =
-		DesiredMuzzleWorldRotation * HandToMuzzleRotation.Inverse();
-	const FQuat DesiredHandComponentRotation =
-		BodyMesh->GetComponentQuat().Inverse() * DesiredHandWorldRotation;
-	RightHandAimRotation = DesiredHandComponentRotation.Rotator();
 }

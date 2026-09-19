@@ -11,6 +11,7 @@ class UInputAction;
 class UInputMappingContext;
 class USceneComponent;
 class USkeletalMeshComponent;
+class ULuxViewBodyRotationComponent;
 class ALuxRevolver;
 struct FInputActionValue;
 
@@ -61,6 +62,8 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "State")
 	bool Die();
 
+	ULuxViewBodyRotationComponent* GetViewBodyRotationComponent() const;
+
 private:
 	UFUNCTION(Server, Reliable)
 	void ServerSetAiming(bool bNewAiming);
@@ -99,6 +102,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Revolver", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<USceneComponent> RevolverAttachPoint;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "View Body Rotation", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<ULuxViewBodyRotationComponent> ViewBodyRotationComponent;
 
 	UPROPERTY(ReplicatedUsing = OnRep_EquippedRevolver, VisibleInstanceOnly, BlueprintReadOnly, Category = "Revolver", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<ALuxRevolver> EquippedRevolver;

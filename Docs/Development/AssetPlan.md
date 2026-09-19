@@ -226,6 +226,34 @@ Phase 01 검증:
 - 트레일러에서 리볼버 사운드가 확인되었으므로 우선 R21 내부 SFX 사용을 전제로 한다.
 - 실제 SoundWave / SoundCue / MetaSound 포함 여부는 01-A에서 확인한다.
 - 확인 전에는 별도 리볼버 SFX 에셋을 구매하지 않는다.
+
+### 1.4-A 3인칭 제자리 회전 - Pistol and Rifle Locomotion Animations 1700
+
+보유 Fab 라이브러리 에셋 / FBX 배포본.
+
+Fab:
+https://www.fab.com/listings/509f8c0a-3eb8-46cb-bda9-3cf1a48d6aa0
+
+로컬 구성:
+
+- Vault 식별 경로: `Pistol_and_Rifle_Locomotion_Animations_1700-509f8c0a`
+- 원본 Content 경로: `/Game/GaspFix/Animations/Pistol/TurnInPlace`
+- 원본 Skeleton: `/Game/GaspFix/Characters/UEFN_Mannequin/Meshes/SKM_UEFN_Mannequin_Skeleton`
+- Casual 01 Retarget 결과: `/Game/GaspFix/Animations/Pistol/TurnInPlace/Casual01`
+- 사용 범위: 권총 Stand Turn 45 / 90 / 135 / 180도, 좌우 각 1개
+
+적용 결과:
+
+- 현재 런타임 `SK_Mannequin` Skeleton으로 8개 Turn clip Retarget 성공
+- 실제 몸 방향은 `ULuxViewBodyRotationComponent`가 소유하고, Turn clip은 Force Root Lock으로 발 디딤만 제공
+- 하체 `TurnInPlaceGroup.TurnInPlaceSlot`과 상체 Fire / Reload `DefaultSlot`을 분리해 동시 재생 경로 충돌 방지
+- 정지 상태에서 시선-몸 차이 60도 이후 같은 방향 입력 12도를 확인해 Turn을 시작하며, 잔여각 100도 초과 시 해부학적 보정으로 회전 시작
+- 45도 단위로 선택한 clip은 기본 1.5배속으로 재생하고, 같은 방향 요청에는 재시작하지 않음. 몸 회전 완료 후 발 디딤은 마무리하며 이동/사망 시 Blend Out
+- 원본, Retarget 결과 및 IK Rig는 `/Content/GaspFix/` 아래 로컬 전용으로 유지하며 Git 배포에서 제외
+- Fab 페이지는 UEFN Mannequin 기반과 기본 IK Retarget 필요성을 명시한다. 실제 취득 라이선스는 사용자 Fab 라이브러리 기록을 기준으로 하며 저장소에는 원본을 재배포하지 않는다.
+
+현재 상태: **Local Prototype Use / Turn-In-Place Validated**
+
 ---
 
 ## 1.5 총격 VFX - Muzzle Flash
