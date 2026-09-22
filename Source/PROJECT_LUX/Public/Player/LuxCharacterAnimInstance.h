@@ -87,6 +87,7 @@ public:
 
 private:
 	void ResetPresentationState();
+	void ResetWeaponAimOutputs();
 	void UpdateLocomotion(
 		const class APawn& Pawn,
 		const class ALuxCharacter* Character,

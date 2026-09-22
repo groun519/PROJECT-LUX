@@ -438,13 +438,8 @@ void ULuxCharacterAnimInstance::ResetPresentationState()
 	Spine01AimRotation = FRotator::ZeroRotator;
 	Spine02AimRotation = FRotator::ZeroRotator;
 	Spine03AimRotation = FRotator::ZeroRotator;
-	WeaponAimRotation = FRotator::ZeroRotator;
+	ResetWeaponAimOutputs();
 	RightClavicleAimRotation = FRotator::ZeroRotator;
-	WeaponArmIKWeight = 0.0f;
-	WeaponObstructionAlpha = 0.0f;
-	RightHandIKEffectorLocation = FVector::ZeroVector;
-	RightElbowIKTargetLocation = FVector::ZeroVector;
-	RightHandAimRotation = FRotator::ZeroRotator;
 	NeckLookRotation = FRotator::ZeroRotator;
 	HeadLookRotation = FRotator::ZeroRotator;
 	SmoothedHeadLookRotation = FRotator::ZeroRotator;
@@ -452,10 +447,6 @@ void ULuxCharacterAnimInstance::ResetPresentationState()
 	bLookFrameInitialized = false;
 	SmoothedWeaponObstructionPullback = 0.0f;
 	bWeaponArmIKSmoothingInitialized = false;
-	AimTargetWorldLocation = FVector::ZeroVector;
-	MuzzleAimErrorDegrees = 0.0f;
-	RawAimObstructionDistance = 0.0f;
-	bAimConvergenceClamped = false;
 	StopTurnInPlace(TurnInPlaceBlendOutTime);
 }
 
@@ -752,12 +743,10 @@ void ULuxCharacterAnimInstance::UpdateTurnInPlace(
 	}
 }
 
-void ULuxCharacterAnimInstance::UpdateWeaponAim(
-	const ALuxCharacter* Character,
-	float DeltaSeconds
-)
+void ULuxCharacterAnimInstance::ResetWeaponAimOutputs()
 {
-	USkeletalMeshComponent* BodyMesh = GetSkelMeshComponent();
+	// Per-frame outputs only. Keep smoothing history until aim becomes invalid
+	// or the presentation lifecycle resets, as in the original call sites.
 	WeaponAimRotation = FRotator::ZeroRotator;
 	WeaponArmIKWeight = 0.0f;
 	WeaponObstructionAlpha = 0.0f;
@@ -768,6 +757,15 @@ void ULuxCharacterAnimInstance::UpdateWeaponAim(
 	MuzzleAimErrorDegrees = 0.0f;
 	RawAimObstructionDistance = 0.0f;
 	bAimConvergenceClamped = false;
+}
+
+void ULuxCharacterAnimInstance::UpdateWeaponAim(
+	const ALuxCharacter* Character,
+	float DeltaSeconds
+)
+{
+	USkeletalMeshComponent* BodyMesh = GetSkelMeshComponent();
+	ResetWeaponAimOutputs();
 	if (
 		!Character
 		|| !BodyMesh
@@ -887,11 +885,11 @@ void ULuxCharacterAnimInstance::UpdateWeaponAim(
 		);
 
 	WeaponAimRotation = Solution.WeaponAimRotation;
+	const FQuat CurrentComponentRotation = BodyMesh->GetComponentQuat();
 	const FQuat TargetRightHandAimRotation = (
-		BodyMesh->GetComponentQuat().Inverse()
+		CurrentComponentRotation.Inverse()
 		* Solution.HandWorldRotation
 	).GetNormalized();
-	const FQuat CurrentComponentRotation = BodyMesh->GetComponentQuat();
 	if (bWeaponArmIKSmoothingInitialized)
 	{
 		const FQuat PreviousToCurrent = (
