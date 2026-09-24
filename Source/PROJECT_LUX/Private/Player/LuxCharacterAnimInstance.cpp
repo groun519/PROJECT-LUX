@@ -4,6 +4,7 @@
 #include "Animation/AnimSequence.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Pawn.h"
 #include "Kismet/KismetMathLibrary.h"
 #include "Player/LuxCharacter.h"
@@ -20,6 +21,13 @@ namespace
 	// twelve-pass worst case on every aiming character.
 	constexpr int32 MaximumAimSolveIterations = 4;
 	constexpr float AimSolveToleranceDegrees = 0.01f;
+	constexpr float JumpBlendInTime = 0.08f;
+	constexpr float JumpBlendOutTime = 0.10f;
+	constexpr float JumpFallBlendInTime = 0.28f;
+	constexpr float JumpFallStartTime = 2.40f;
+	// Land clips begin in the air; start at foot contact and skip trailing idle.
+	constexpr float JumpLandStartTime = 0.50f;
+	constexpr float JumpLandPlayRate = 2.5f;
 
 	FRotator ScaleLookRotation(const FQuat& LookRotation, float Weight)
 	{
@@ -421,6 +429,7 @@ void ULuxCharacterAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 		Character ? Character->GetViewBodyRotationComponent() : nullptr;
 	UpdateLocomotion(*Pawn, Character, ViewBodyRotation);
 	UpdatePresentationWeights(Character, DeltaSeconds);
+	UpdateJumpPresentation(Character);
 	UpdateTurnInPlace(Character, ViewBodyRotation);
 	UpdateLookPresentation(Character, DeltaSeconds);
 	UpdateWeaponPresentation(Character, DeltaSeconds);
@@ -448,6 +457,9 @@ void ULuxCharacterAnimInstance::ResetPresentationState()
 	SmoothedWeaponObstructionPullback = 0.0f;
 	bWeaponArmIKSmoothingInitialized = false;
 	StopTurnInPlace(TurnInPlaceBlendOutTime);
+	StopJumpMontage();
+	bWasFalling = false;
+	bPlayingFallLoop = false;
 }
 
 void ULuxCharacterAnimInstance::UpdateLocomotion(
@@ -694,6 +706,7 @@ void ULuxCharacterAnimInstance::UpdateTurnInPlace(
 	const bool bCanPlayTurn = Character
 		&& !Character->IsDead()
 		&& ViewBodyRotation
+		&& (!ActiveJumpMontage || !Montage_IsActive(ActiveJumpMontage))
 		&& Speed < TurnInPlaceCancelSpeed;
 	if (!bCanPlayTurn)
 	{
@@ -741,6 +754,74 @@ void ULuxCharacterAnimInstance::UpdateTurnInPlace(
 		// another complete step only after this clip reaches its natural blend-out.
 		ActiveTurnInPlaceDirection = TurnDirection;
 	}
+}
+
+void ULuxCharacterAnimInstance::UpdateJumpPresentation(
+	const ALuxCharacter* Character
+)
+{
+	const UCharacterMovementComponent* Movement = Character
+		? Character->GetCharacterMovement() : nullptr;
+	if (!Character || Character->IsDead() || !Movement)
+	{
+		StopJumpMontage();
+		bWasFalling = false;
+		bPlayingFallLoop = false;
+		return;
+	}
+
+	const bool bIsFalling = Movement->IsFalling();
+	const TSoftObjectPtr<UAnimSequence>* NextSequence = nullptr;
+	if (bIsFalling && !bWasFalling)
+	{
+		StopTurnInPlace(TurnInPlaceBlendOutTime);
+		bJumpUsesLeftFoot = !bJumpUsesLeftFoot;
+		bPlayingFallLoop = Character->GetVelocity().Z <= 0.0f;
+		NextSequence = bPlayingFallLoop
+			? &JumpLoopFall : (bJumpUsesLeftFoot ? &JumpStartLeft : &JumpStartRight);
+	}
+	else if (bIsFalling && !bPlayingFallLoop && Character->GetVelocity().Z <= 0.0f)
+	{
+		bPlayingFallLoop = true;
+		NextSequence = &JumpLoopFall;
+	}
+	else if (!bIsFalling && bWasFalling)
+	{
+		bPlayingFallLoop = false;
+		NextSequence = bJumpUsesLeftFoot ? &JumpLandLeft : &JumpLandRight;
+	}
+	if (NextSequence)
+	{
+		if (UAnimSequence* Sequence = NextSequence->LoadSynchronous())
+		{
+			// Playing in the same slot blends out the previous jump montage.
+			const bool bEnteringFallLoop = NextSequence == &JumpLoopFall;
+			ActiveJumpMontage = PlaySlotAnimationAsDynamicMontage(
+				Sequence, TurnInPlaceSlotName,
+				bEnteringFallLoop ? JumpFallBlendInTime : JumpBlendInTime,
+				JumpBlendOutTime,
+				bIsFalling ? 1.0f : JumpLandPlayRate,
+				bPlayingFallLoop ? 1000 : 1,
+				-1.0f,
+				bEnteringFallLoop ? JumpFallStartTime
+					: (bIsFalling ? 0.0f : JumpLandStartTime)
+			);
+		}
+		else
+		{
+			StopJumpMontage();
+		}
+	}
+	bWasFalling = bIsFalling;
+}
+
+void ULuxCharacterAnimInstance::StopJumpMontage()
+{
+	if (ActiveJumpMontage && Montage_IsActive(ActiveJumpMontage))
+	{
+		Montage_Stop(JumpBlendOutTime, ActiveJumpMontage);
+	}
+	ActiveJumpMontage = nullptr;
 }
 
 void ULuxCharacterAnimInstance::ResetWeaponAimOutputs()

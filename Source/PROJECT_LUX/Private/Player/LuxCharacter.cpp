@@ -29,6 +29,8 @@ ALuxCharacter::ALuxCharacter()
 	bUseControllerRotationYaw = true;
 	bUseControllerRotationRoll = false;
 	GetCharacterMovement()->bOrientRotationToMovement = false;
+	// UE's default 0.05 air control makes short jumps barely steerable.
+	GetCharacterMovement()->AirControl = 0.35f;
 	GetCapsuleComponent()->InitCapsuleSize(34.0f, 96.0f);
 	// Movement owns the capsule. Presentation traces use the animated Physics
 	// Asset below so nearby aim and weapon obstruction match the visible body.
@@ -80,6 +82,8 @@ ALuxCharacter::ALuxCharacter()
 		TEXT("/Game/LUX/Input/IA_Reload.IA_Reload"));
 	static ConstructorHelpers::FObjectFinder<UInputAction> AimActionFinder(
 		TEXT("/Game/LUX/Input/IA_Aim.IA_Aim"));
+	static ConstructorHelpers::FObjectFinder<UInputAction> JumpActionFinder(
+		TEXT("/Game/LUX/Input/IA_Jump.IA_Jump"));
 	static ConstructorHelpers::FObjectFinder<USkeletalMesh> ThirdPersonMeshFinder(
 		TEXT("/Game/SCK_Casual01/Mannequin/Character/Mesh/SK_Mannequin.SK_Mannequin"));
 	static ConstructorHelpers::FClassFinder<UAnimInstance> ThirdPersonAnimClassFinder(
@@ -95,6 +99,7 @@ ALuxCharacter::ALuxCharacter()
 	FireAction = FireActionFinder.Object;
 	ReloadAction = ReloadActionFinder.Object;
 	AimAction = AimActionFinder.Object;
+	JumpAction = JumpActionFinder.Object;
 	if (ThirdPersonMeshFinder.Succeeded())
 	{
 		ThirdPersonMesh->SetSkeletalMeshAsset(ThirdPersonMeshFinder.Object);
@@ -389,6 +394,12 @@ void ALuxCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 		EnhancedInputComponent->BindAction(AimAction, ETriggerEvent::Started, this, &ALuxCharacter::AimStarted);
 		EnhancedInputComponent->BindAction(AimAction, ETriggerEvent::Completed, this, &ALuxCharacter::AimStopped);
 		EnhancedInputComponent->BindAction(AimAction, ETriggerEvent::Canceled, this, &ALuxCharacter::AimStopped);
+	}
+	if (JumpAction)
+	{
+		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
+		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
+		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Canceled, this, &ACharacter::StopJumping);
 	}
 
 	// Until the inventory phase supplies an actual carried round, number keys are a

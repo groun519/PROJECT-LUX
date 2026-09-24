@@ -254,6 +254,15 @@ https://www.fab.com/listings/509f8c0a-3eb8-46cb-bda9-3cf1a48d6aa0
 
 현재 상태: **Local Prototype Use / Turn-In-Place Validated**
 
+### 1.4-B 3인칭 점프 - Pistol and Rifle Locomotion Animations 1700
+
+- 동일 Fab FBX 배포본의 권총 Jump 5종(Start L/R, Fall Loop, Land L/R)을 사용한다.
+- 원본: `/Game/GaspFix/Animations/Pistol/Jump` (UEFN Mannequin Skeleton).
+- Casual 01 Retarget: `/Game/GaspFix/Animations/Pistol/Jump/Casual01` (`SK_Mannequin` Skeleton).
+- `Force Root Lock`을 적용하고 캐릭터 이동은 `CharacterMovement`가 담당한다.
+- `/Content/GaspFix/`는 `.gitignore`로 제외된 로컬 전용 경로다.
+- UE 5.8 빌드와 3인 PIE 동작 검증 완료. 시각적 품질 확인은 남아 있다.
+
 ---
 
 ## 1.5 총격 VFX - Muzzle Flash

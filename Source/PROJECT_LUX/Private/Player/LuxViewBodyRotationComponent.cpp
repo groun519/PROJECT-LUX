@@ -415,6 +415,17 @@ void ULuxViewBodyRotationComponent::TickComponent(
 		BodyAngularVelocity = 0.0f;
 		return;
 	}
+	const UCharacterMovementComponent* Movement = Character->GetCharacterMovement();
+	if (Movement && Movement->IsFalling())
+	{
+		// Airborne locomotion owns the legs. Hold the current visual body yaw and
+		// discard stationary turn intent so no stale foot turn plays on landing.
+		TurnIntentTravelDegrees = 0.0f;
+		CancelTurnInPlace();
+		DesiredVisualBodyYaw = VisualBodyYaw;
+		BodyAngularVelocity = 0.0f;
+		return;
+	}
 
 	if (UpdateStationaryTurn(DeltaTime, SignedViewDelta))
 	{

@@ -112,6 +112,8 @@ private:
 	);
 	void StopTurnInPlace(float BlendOutSeconds);
 	UAnimSequence* ResolveTurnInPlaceSequence(float SignedTurnAngle) const;
+	void UpdateJumpPresentation(const class ALuxCharacter* Character);
+	void StopJumpMontage();
 
 	void UpdateWeaponAim(
 		const class ALuxCharacter* Character,
@@ -132,6 +134,13 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimMontage> ActiveTurnInPlaceMontage;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimMontage> ActiveJumpMontage;
+
+	bool bWasFalling = false;
+	bool bPlayingFallLoop = false;
+	bool bJumpUsesLeftFoot = false;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Locomotion|Turn In Place")
 	FName TurnInPlaceSlotName = TEXT("TurnInPlaceSlot");
@@ -171,6 +180,21 @@ private:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Locomotion|Turn In Place")
 	TSoftObjectPtr<UAnimSequence> Turn180Right = TSoftObjectPtr<UAnimSequence>(FSoftObjectPath(TEXT("/Game/GaspFix/Animations/Pistol/TurnInPlace/Casual01/A_Lux_Turn_180_R.A_Lux_Turn_180_R")));
+
+	UPROPERTY(EditDefaultsOnly, Category = "Locomotion|Jump")
+	TSoftObjectPtr<UAnimSequence> JumpStartLeft = TSoftObjectPtr<UAnimSequence>(FSoftObjectPath(TEXT("/Game/GaspFix/Animations/Pistol/Jump/Casual01/A_Lux_Jump_Start_L.A_Lux_Jump_Start_L")));
+
+	UPROPERTY(EditDefaultsOnly, Category = "Locomotion|Jump")
+	TSoftObjectPtr<UAnimSequence> JumpStartRight = TSoftObjectPtr<UAnimSequence>(FSoftObjectPath(TEXT("/Game/GaspFix/Animations/Pistol/Jump/Casual01/A_Lux_Jump_Start_R.A_Lux_Jump_Start_R")));
+
+	UPROPERTY(EditDefaultsOnly, Category = "Locomotion|Jump")
+	TSoftObjectPtr<UAnimSequence> JumpLoopFall = TSoftObjectPtr<UAnimSequence>(FSoftObjectPath(TEXT("/Game/GaspFix/Animations/Pistol/Jump/Casual01/A_Lux_Jump_Loop_Fall.A_Lux_Jump_Loop_Fall")));
+
+	UPROPERTY(EditDefaultsOnly, Category = "Locomotion|Jump")
+	TSoftObjectPtr<UAnimSequence> JumpLandLeft = TSoftObjectPtr<UAnimSequence>(FSoftObjectPath(TEXT("/Game/GaspFix/Animations/Pistol/Jump/Casual01/A_Lux_Jump_Land_L.A_Lux_Jump_Land_L")));
+
+	UPROPERTY(EditDefaultsOnly, Category = "Locomotion|Jump")
+	TSoftObjectPtr<UAnimSequence> JumpLandRight = TSoftObjectPtr<UAnimSequence>(FSoftObjectPath(TEXT("/Game/GaspFix/Animations/Pistol/Jump/Casual01/A_Lux_Jump_Land_R.A_Lux_Jump_Land_R")));
 
 	UPROPERTY(EditDefaultsOnly, Category = "Revolver|ThirdPerson|Look", meta = (ClampMin = "0.0"))
 	float HeadLookResponseSpeed = 20.0f;
