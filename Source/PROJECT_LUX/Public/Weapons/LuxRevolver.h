@@ -144,6 +144,9 @@ public:
 	int32 GetOwnerDryFirePresentationCountForDevelopment() const;
 
 private:
+	bool TryGetR21RoundInsertWindow(int32 ReloadPosition, float& OutStartSeconds, float& OutCommitSeconds) const;
+	const TCHAR* LexToString(ELuxRevolverRoundType RoundType) const;
+
 	enum class ELocalFirePrediction : int8
 	{
 		None = -1,

@@ -21,7 +21,7 @@ class PROJECT_LUX_API ALuxCharacter : public ACharacter
 	GENERATED_BODY()
 
 public:
-	ALuxCharacter();
+	ALuxCharacter(const FObjectInitializer& ObjectInitializer);
 
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
@@ -29,6 +29,7 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void PawnClientRestart() override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+	virtual FVector GetPawnViewLocation() const override;
 
 	UFUNCTION(BlueprintPure, Category = "Revolver")
 	ALuxRevolver* GetEquippedRevolver() const;
@@ -93,9 +94,17 @@ private:
 	void SpawnDefaultRevolver();
 	void Move(const FInputActionValue& Value);
 	void Look(const FInputActionValue& Value);
+	void CrouchStarted(const FInputActionValue& Value);
+	void CrouchStopped(const FInputActionValue& Value);
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "View", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UCameraComponent> FirstPersonCamera;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "View", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<USceneComponent> StandingViewPoint;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "View", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<USceneComponent> CrouchedViewPoint;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "View", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<USkeletalMeshComponent> FirstPersonArms;
@@ -105,6 +114,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "View Body Rotation", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<ULuxViewBodyRotationComponent> ViewBodyRotationComponent;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Revolver")
+	TSubclassOf<ALuxRevolver> DefaultRevolverClass;
 
 	UPROPERTY(ReplicatedUsing = OnRep_EquippedRevolver, VisibleInstanceOnly, BlueprintReadOnly, Category = "Revolver", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<ALuxRevolver> EquippedRevolver;
@@ -147,4 +159,7 @@ private:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> JumpAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> CrouchAction;
 };

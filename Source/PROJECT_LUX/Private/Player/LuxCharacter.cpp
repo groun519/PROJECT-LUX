@@ -8,7 +8,6 @@
 #include "EnhancedInputSubsystems.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimSequenceBase.h"
-#include "Engine/SkeletalMesh.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "InputAction.h"
@@ -17,12 +16,13 @@
 #include "InputMappingContext.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/LuxFirstPersonAnimInstance.h"
+#include "Player/LuxCharacterMovementComponent.h"
 #include "Player/LuxPlayerController.h"
 #include "Player/LuxViewBodyRotationComponent.h"
-#include "UObject/ConstructorHelpers.h"
 #include "Weapons/LuxRevolver.h"
 
-ALuxCharacter::ALuxCharacter()
+ALuxCharacter::ALuxCharacter(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer.SetDefaultSubobjectClass<ULuxCharacterMovementComponent>(CharacterMovementComponentName))
 {
 	PrimaryActorTick.bCanEverTick = true;
 	bUseControllerRotationPitch = false;
@@ -31,6 +31,8 @@ ALuxCharacter::ALuxCharacter()
 	GetCharacterMovement()->bOrientRotationToMovement = false;
 	// UE's default 0.05 air control makes short jumps barely steerable.
 	GetCharacterMovement()->AirControl = 0.35f;
+	GetCharacterMovement()->GetNavAgentPropertiesRef().bCanCrouch = true;
+	GetCharacterMovement()->SetCrouchedHalfHeight(64.0f);
 	GetCapsuleComponent()->InitCapsuleSize(34.0f, 96.0f);
 	// Movement owns the capsule. Presentation traces use the animated Physics
 	// Asset below so nearby aim and weapon obstruction match the visible body.
@@ -44,9 +46,17 @@ ALuxCharacter::ALuxCharacter()
 	ThirdPersonMesh->SetGenerateOverlapEvents(false);
 	ThirdPersonMesh->SetOwnerNoSee(true);
 
+	StandingViewPoint = CreateDefaultSubobject<USceneComponent>(TEXT("StandingViewPoint"));
+	StandingViewPoint->SetupAttachment(GetCapsuleComponent());
+	StandingViewPoint->SetRelativeLocation(FVector(0.0, 0.0, 64.0));
+
+	CrouchedViewPoint = CreateDefaultSubobject<USceneComponent>(TEXT("CrouchedViewPoint"));
+	CrouchedViewPoint->SetupAttachment(GetCapsuleComponent());
+	CrouchedViewPoint->SetRelativeLocation(FVector(0.0, 0.0, 44.0));
+
 	FirstPersonCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FirstPersonCamera"));
 	FirstPersonCamera->SetupAttachment(GetCapsuleComponent());
-	FirstPersonCamera->SetRelativeLocation(FVector(0.0, 0.0, 64.0));
+	FirstPersonCamera->SetRelativeLocation(StandingViewPoint->GetRelativeLocation());
 	FirstPersonCamera->bUsePawnControlRotation = true;
 	FirstPersonCamera->SetFieldOfView(DefaultFieldOfView);
 
@@ -70,58 +80,17 @@ ALuxCharacter::ALuxCharacter()
 		TEXT("ViewBodyRotationComponent")
 	);
 
-	static ConstructorHelpers::FObjectFinder<UInputMappingContext> MappingContextFinder(
-		TEXT("/Game/LUX/Input/IMC_Player.IMC_Player"));
-	static ConstructorHelpers::FObjectFinder<UInputAction> MoveActionFinder(
-		TEXT("/Game/LUX/Input/IA_Move.IA_Move"));
-	static ConstructorHelpers::FObjectFinder<UInputAction> LookActionFinder(
-		TEXT("/Game/LUX/Input/IA_Look.IA_Look"));
-	static ConstructorHelpers::FObjectFinder<UInputAction> FireActionFinder(
-		TEXT("/Game/LUX/Input/IA_Fire.IA_Fire"));
-	static ConstructorHelpers::FObjectFinder<UInputAction> ReloadActionFinder(
-		TEXT("/Game/LUX/Input/IA_Reload.IA_Reload"));
-	static ConstructorHelpers::FObjectFinder<UInputAction> AimActionFinder(
-		TEXT("/Game/LUX/Input/IA_Aim.IA_Aim"));
-	static ConstructorHelpers::FObjectFinder<UInputAction> JumpActionFinder(
-		TEXT("/Game/LUX/Input/IA_Jump.IA_Jump"));
-	static ConstructorHelpers::FObjectFinder<USkeletalMesh> ThirdPersonMeshFinder(
-		TEXT("/Game/SCK_Casual01/Mannequin/Character/Mesh/SK_Mannequin.SK_Mannequin"));
-	static ConstructorHelpers::FClassFinder<UAnimInstance> ThirdPersonAnimClassFinder(
-		TEXT("/Game/LUX/Animation/Locomotion/ABP_LuxCharacter"));
-	static ConstructorHelpers::FObjectFinder<USkeletalMesh> FirstPersonArmsFinder(
-		TEXT("/Game/RevolverFPGM/Demo/FirstPersonArms/Character/Mesh/SKM_Mannequin_Arms.SKM_Mannequin_Arms"));
-	static ConstructorHelpers::FClassFinder<UAnimInstance> FirstPersonAnimClassFinder(
-		TEXT("/Game/LUX/Animation/Revolver/ABP_LuxFirstPerson"));
-
-	PlayerMappingContext = MappingContextFinder.Object;
-	MoveAction = MoveActionFinder.Object;
-	LookAction = LookActionFinder.Object;
-	FireAction = FireActionFinder.Object;
-	ReloadAction = ReloadActionFinder.Object;
-	AimAction = AimActionFinder.Object;
-	JumpAction = JumpActionFinder.Object;
-	if (ThirdPersonMeshFinder.Succeeded())
-	{
-		ThirdPersonMesh->SetSkeletalMeshAsset(ThirdPersonMeshFinder.Object);
-	}
-	if (ThirdPersonAnimClassFinder.Succeeded())
-	{
-		ThirdPersonMesh->SetAnimInstanceClass(ThirdPersonAnimClassFinder.Class);
-	}
-	if (FirstPersonArmsFinder.Succeeded())
-	{
-		FirstPersonArms->SetSkeletalMeshAsset(FirstPersonArmsFinder.Object);
-	}
-	if (FirstPersonAnimClassFinder.Succeeded())
-	{
-		FirstPersonArms->SetAnimInstanceClass(FirstPersonAnimClassFinder.Class);
-	}
 }
 
 void ALuxCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 	SetActorTickEnabled(IsLocallyControlled());
+	if (IsLocallyControlled())
+	{
+		FirstPersonCamera->SetRelativeLocation(
+			(IsCrouched() ? CrouchedViewPoint : StandingViewPoint)->GetRelativeLocation());
+	}
 	UpdateFirstPersonAimAnimation();
 
 	if (HasAuthority())
@@ -134,6 +103,11 @@ void ALuxCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	UpdateFirstPersonPresentation(DeltaSeconds);
+}
+
+FVector ALuxCharacter::GetPawnViewLocation() const
+{
+	return (IsCrouched() ? CrouchedViewPoint : StandingViewPoint)->GetComponentLocation();
 }
 
 void ALuxCharacter::Destroyed()
@@ -334,6 +308,10 @@ void ALuxCharacter::SpawnDefaultRevolver()
 	{
 		return;
 	}
+	if (!ensureMsgf(DefaultRevolverClass, TEXT("Default revolver class is not configured.")))
+	{
+		return;
+	}
 
 	FActorSpawnParameters SpawnParameters;
 	SpawnParameters.Owner = this;
@@ -341,7 +319,7 @@ void ALuxCharacter::SpawnDefaultRevolver()
 	SpawnParameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
 	EquippedRevolver = GetWorld()->SpawnActor<ALuxRevolver>(
-		ALuxRevolver::StaticClass(),
+		DefaultRevolverClass,
 		GetActorTransform(),
 		SpawnParameters
 	);
@@ -400,6 +378,12 @@ void ALuxCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
 		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
 		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Canceled, this, &ACharacter::StopJumping);
+	}
+	if (CrouchAction)
+	{
+		EnhancedInputComponent->BindAction(CrouchAction, ETriggerEvent::Started, this, &ALuxCharacter::CrouchStarted);
+		EnhancedInputComponent->BindAction(CrouchAction, ETriggerEvent::Completed, this, &ALuxCharacter::CrouchStopped);
+		EnhancedInputComponent->BindAction(CrouchAction, ETriggerEvent::Canceled, this, &ALuxCharacter::CrouchStopped);
 	}
 
 	// Until the inventory phase supplies an actual carried round, number keys are a
@@ -477,6 +461,27 @@ void ALuxCharacter::UpdateFirstPersonPresentation(float DeltaSeconds)
 		DeltaSeconds,
 		AimInterpolationSpeed
 	));
+	const FVector TargetLocation = (IsCrouched() ? CrouchedViewPoint : StandingViewPoint)->GetRelativeLocation();
+	FirstPersonCamera->SetRelativeLocation(FMath::VInterpTo(
+		FirstPersonCamera->GetRelativeLocation(),
+		TargetLocation,
+		DeltaSeconds,
+		12.0f
+	));
+}
+
+void ALuxCharacter::CrouchStarted(const FInputActionValue& Value)
+{
+	if (!bIsDead && Value.Get<bool>())
+	{
+		Crouch();
+	}
+}
+
+void ALuxCharacter::CrouchStopped(const FInputActionValue& Value)
+{
+	(void)Value;
+	UnCrouch();
 }
 
 void ALuxCharacter::Fire(const FInputActionValue& Value)

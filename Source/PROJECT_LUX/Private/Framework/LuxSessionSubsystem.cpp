@@ -4,7 +4,6 @@
 #include "GameFramework/PlayerController.h"
 #include "Interfaces/OnlineSessionInterface.h"
 #include "Misc/Guid.h"
-#include "Misc/PackageName.h"
 #include "Online/OnlineSessionNames.h"
 #include "OnlineSessionSettings.h"
 #include "OnlineSubsystem.h"
@@ -12,17 +11,14 @@
 
 DEFINE_LOG_CATEGORY_STATIC(LogLuxSession, Log, All);
 
-namespace
-{
-	const FName GLuxSessionMarker(TEXT("LUX_SESSION"));
+const FName GLuxSessionMarker(TEXT("LUX_SESSION"));
 
-	enum class ELuxPendingSessionAction : uint8
-	{
-		None,
-		Create,
-		Join
-	};
-}
+enum class ELuxPendingSessionAction : uint8
+{
+	None,
+	Create,
+	Join
+};
 
 struct FLuxSessionSubsystemState
 {
@@ -36,7 +32,6 @@ struct FLuxSessionSubsystemState
 	ELuxPendingSessionAction PendingAction = ELuxPendingSessionAction::None;
 	int32 PendingMaxPlayers = 6;
 	bool bPendingIsLAN = true;
-	FString PendingListenMapPath;
 	int32 PendingSearchResultIndex = INDEX_NONE;
 	bool bOperationInProgress = false;
 };
@@ -82,7 +77,7 @@ void ULuxSessionSubsystem::Deinitialize()
 	Super::Deinitialize();
 }
 
-bool ULuxSessionSubsystem::CreateSession(int32 MaxPlayers, bool bIsLAN, const FString& ListenMapPath)
+bool ULuxSessionSubsystem::CreateSession(int32 MaxPlayers, bool bIsLAN)
 {
 	if (!State || !State->SessionInterface.IsValid() || State->bOperationInProgress)
 	{
@@ -94,28 +89,20 @@ bool ULuxSessionSubsystem::CreateSession(int32 MaxPlayers, bool bIsLAN, const FS
 		UE_LOG(LogLuxSession, Warning, TEXT("CreateSession requires at least two public connections."));
 		return false;
 	}
-	if (!FPackageName::IsValidLongPackageName(ListenMapPath))
-	{
-		UE_LOG(LogLuxSession, Warning, TEXT("CreateSession rejected invalid map path [%s]."), *ListenMapPath);
-		return false;
-	}
-
 	if (!ActiveSessionName.IsNone() && State->SessionInterface->GetNamedSession(ActiveSessionName))
 	{
 		State->PendingAction = ELuxPendingSessionAction::Create;
 		State->PendingMaxPlayers = MaxPlayers;
 		State->bPendingIsLAN = bIsLAN;
-		State->PendingListenMapPath = ListenMapPath;
 		return BeginDestroySession();
 	}
 
-	return BeginCreateSession(MaxPlayers, bIsLAN, ListenMapPath);
+	return BeginCreateSession(MaxPlayers, bIsLAN);
 }
 
-bool ULuxSessionSubsystem::BeginCreateSession(int32 MaxPlayers, bool bIsLAN, const FString& ListenMapPath)
+bool ULuxSessionSubsystem::BeginCreateSession(int32 MaxPlayers, bool bIsLAN)
 {
 	ActiveSessionName = MakeRuntimeSessionName();
-	State->PendingListenMapPath = ListenMapPath;
 
 	FOnlineSessionSettings SessionSettings;
 	SessionSettings.bIsLANMatch = bIsLAN;
@@ -128,7 +115,7 @@ bool ULuxSessionSubsystem::BeginCreateSession(int32 MaxPlayers, bool bIsLAN, con
 	SessionSettings.bAllowJoinViaPresenceFriendsOnly = false;
 	SessionSettings.bUseLobbiesIfAvailable = !bIsLAN;
 	SessionSettings.Set(GLuxSessionMarker, true, EOnlineDataAdvertisementType::ViaOnlineServiceAndPing);
-	SessionSettings.Set(SETTING_MAPNAME, ListenMapPath, EOnlineDataAdvertisementType::ViaOnlineServiceAndPing);
+	SessionSettings.Set(SETTING_MAPNAME, DefaultListenMap.ToSoftObjectPath().GetLongPackageName(), EOnlineDataAdvertisementType::ViaOnlineServiceAndPing);
 
 	TWeakObjectPtr<ULuxSessionSubsystem> WeakThis(this);
 	State->CreateSessionCompleteHandle = State->SessionInterface->AddOnCreateSessionCompleteDelegate_Handle(
@@ -191,7 +178,7 @@ void ULuxSessionSubsystem::HandleCreateSessionComplete(FName SessionName, bool b
 		return;
 	}
 
-	const FString TravelURL = State->PendingListenMapPath + TEXT("?listen");
+	const FString TravelURL = DefaultListenMap.ToSoftObjectPath().GetLongPackageName() + TEXT("?listen");
 	UE_LOG(LogLuxSession, Display, TEXT("Host Listen Travel to [%s]."), *TravelURL);
 	World->ServerTravel(TravelURL, true);
 }
@@ -430,7 +417,6 @@ void ULuxSessionSubsystem::HandleDestroySessionComplete(FName SessionName, bool 
 	const ELuxPendingSessionAction PendingAction = State->PendingAction;
 	const int32 PendingMaxPlayers = State->PendingMaxPlayers;
 	const bool bPendingIsLAN = State->bPendingIsLAN;
-	const FString PendingListenMapPath = State->PendingListenMapPath;
 	const int32 PendingSearchResultIndex = State->PendingSearchResultIndex;
 	State->PendingAction = ELuxPendingSessionAction::None;
 	State->PendingSearchResultIndex = INDEX_NONE;
@@ -457,7 +443,7 @@ void ULuxSessionSubsystem::HandleDestroySessionComplete(FName SessionName, bool 
 	}
 	if (PendingAction == ELuxPendingSessionAction::Create)
 	{
-		BeginCreateSession(PendingMaxPlayers, bPendingIsLAN, PendingListenMapPath);
+		BeginCreateSession(PendingMaxPlayers, bPendingIsLAN);
 	}
 	else if (PendingAction == ELuxPendingSessionAction::Join)
 	{

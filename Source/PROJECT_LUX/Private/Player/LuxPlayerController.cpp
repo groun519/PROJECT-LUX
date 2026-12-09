@@ -4,33 +4,29 @@
 #include "Player/LuxCharacter.h"
 #include "Weapons/LuxRevolver.h"
 
-namespace
+ULuxSessionSubsystem* ALuxPlayerController::GetLuxSessionSubsystem() const
 {
-	ULuxSessionSubsystem* GetLuxSessionSubsystem(const APlayerController* PlayerController)
-	{
-		const UGameInstance* GameInstance = PlayerController ? PlayerController->GetGameInstance() : nullptr;
-		return GameInstance ? GameInstance->GetSubsystem<ULuxSessionSubsystem>() : nullptr;
-	}
-
-	ALuxRevolver* GetEquippedRevolver(const APlayerController* PlayerController)
-	{
-		const ALuxCharacter* LuxCharacter =
-			PlayerController ? Cast<ALuxCharacter>(PlayerController->GetPawn()) : nullptr;
-		return LuxCharacter ? LuxCharacter->GetEquippedRevolver() : nullptr;
-	}
+	const UGameInstance* GameInstance = GetGameInstance();
+	return GameInstance ? GameInstance->GetSubsystem<ULuxSessionSubsystem>() : nullptr;
 }
 
-void ALuxPlayerController::LuxSessionCreate(int32 MaxPlayers, bool bIsLAN, FString ListenMapPath)
+ALuxRevolver* ALuxPlayerController::GetEquippedRevolver() const
 {
-	if (ULuxSessionSubsystem* SessionSubsystem = GetLuxSessionSubsystem(this))
+	const ALuxCharacter* LuxCharacter = Cast<ALuxCharacter>(GetPawn());
+	return LuxCharacter ? LuxCharacter->GetEquippedRevolver() : nullptr;
+}
+
+void ALuxPlayerController::LuxSessionCreate(int32 MaxPlayers, bool bIsLAN)
+{
+	if (ULuxSessionSubsystem* SessionSubsystem = GetLuxSessionSubsystem())
 	{
-		SessionSubsystem->CreateSession(MaxPlayers, bIsLAN, ListenMapPath);
+		SessionSubsystem->CreateSession(MaxPlayers, bIsLAN);
 	}
 }
 
 void ALuxPlayerController::LuxSessionFind(int32 MaxSearchResults, bool bIsLAN)
 {
-	if (ULuxSessionSubsystem* SessionSubsystem = GetLuxSessionSubsystem(this))
+	if (ULuxSessionSubsystem* SessionSubsystem = GetLuxSessionSubsystem())
 	{
 		SessionSubsystem->FindSessions(MaxSearchResults, bIsLAN);
 	}
@@ -38,7 +34,7 @@ void ALuxPlayerController::LuxSessionFind(int32 MaxSearchResults, bool bIsLAN)
 
 void ALuxPlayerController::LuxSessionJoin(int32 SearchResultIndex)
 {
-	if (ULuxSessionSubsystem* SessionSubsystem = GetLuxSessionSubsystem(this))
+	if (ULuxSessionSubsystem* SessionSubsystem = GetLuxSessionSubsystem())
 	{
 		SessionSubsystem->JoinSession(SearchResultIndex);
 	}
@@ -46,7 +42,7 @@ void ALuxPlayerController::LuxSessionJoin(int32 SearchResultIndex)
 
 void ALuxPlayerController::LuxSessionFindAndJoin(bool bIsLAN)
 {
-	ULuxSessionSubsystem* SessionSubsystem = GetLuxSessionSubsystem(this);
+	ULuxSessionSubsystem* SessionSubsystem = GetLuxSessionSubsystem();
 	if (!SessionSubsystem || bDevelopmentJoinFirstResult)
 	{
 		return;
@@ -65,7 +61,7 @@ void ALuxPlayerController::LuxSessionFindAndJoin(bool bIsLAN)
 
 void ALuxPlayerController::LuxSessionDestroy()
 {
-	if (ULuxSessionSubsystem* SessionSubsystem = GetLuxSessionSubsystem(this))
+	if (ULuxSessionSubsystem* SessionSubsystem = GetLuxSessionSubsystem())
 	{
 		SessionSubsystem->DestroySession();
 	}
@@ -73,7 +69,7 @@ void ALuxPlayerController::LuxSessionDestroy()
 
 void ALuxPlayerController::LuxSessionStatus()
 {
-	const ULuxSessionSubsystem* SessionSubsystem = GetLuxSessionSubsystem(this);
+	const ULuxSessionSubsystem* SessionSubsystem = GetLuxSessionSubsystem();
 	if (!SessionSubsystem)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("LuxSessionStatus: Session Subsystem is unavailable."));
@@ -125,7 +121,7 @@ void ALuxPlayerController::LuxLoadRound(FString RoundType, int32 ReloadPosition)
 
 	if (HasAuthority())
 	{
-		if (ALuxRevolver* Revolver = GetEquippedRevolver(this))
+		if (ALuxRevolver* Revolver = GetEquippedRevolver())
 		{
 			// This development driver intentionally enters through the production insertion path.
 			Revolver->BeginRoundInsertion(ReloadPosition, ParsedRoundType);
@@ -145,7 +141,7 @@ void ALuxPlayerController::ServerLoadRoundForDevelopment_Implementation(
 	(void)RoundType;
 	(void)ReloadPosition;
 #else
-	if (ALuxRevolver* Revolver = GetEquippedRevolver(this))
+	if (ALuxRevolver* Revolver = GetEquippedRevolver())
 	{
 		// This development driver intentionally enters through the production insertion path.
 		Revolver->BeginRoundInsertion(ReloadPosition, RoundType);
@@ -155,7 +151,7 @@ void ALuxPlayerController::ServerLoadRoundForDevelopment_Implementation(
 
 void ALuxPlayerController::HandleDevelopmentFindSessionsComplete(bool bWasSuccessful, int32 ResultCount)
 {
-	ULuxSessionSubsystem* SessionSubsystem = GetLuxSessionSubsystem(this);
+	ULuxSessionSubsystem* SessionSubsystem = GetLuxSessionSubsystem();
 	if (!SessionSubsystem)
 	{
 		bDevelopmentJoinFirstResult = false;

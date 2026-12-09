@@ -4,6 +4,8 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "LuxSessionSubsystem.generated.h"
 
+class UWorld;
+
 USTRUCT(BlueprintType)
 struct PROJECT_LUX_API FLuxSessionSearchResult
 {
@@ -62,7 +64,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(
 
 struct FLuxSessionSubsystemState;
 
-UCLASS()
+UCLASS(Config = Game)
 class PROJECT_LUX_API ULuxSessionSubsystem : public UGameInstanceSubsystem
 {
 	GENERATED_BODY()
@@ -72,11 +74,7 @@ public:
 	virtual void Deinitialize() override;
 
 	UFUNCTION(BlueprintCallable, Category = "Session")
-	bool CreateSession(
-		int32 MaxPlayers = 6,
-		bool bIsLAN = true,
-		const FString& ListenMapPath = TEXT("/Game/LUX/Maps/L_FPS_TestFacility")
-	);
+	bool CreateSession(int32 MaxPlayers = 6, bool bIsLAN = true);
 
 	UFUNCTION(BlueprintCallable, Category = "Session")
 	bool FindSessions(int32 MaxSearchResults = 50, bool bIsLAN = true);
@@ -115,7 +113,10 @@ public:
 	FLuxDestroySessionCompleteSignature OnDestroySessionComplete;
 
 private:
-	bool BeginCreateSession(int32 MaxPlayers, bool bIsLAN, const FString& ListenMapPath);
+	UPROPERTY(Config)
+	TSoftObjectPtr<UWorld> DefaultListenMap;
+
+	bool BeginCreateSession(int32 MaxPlayers, bool bIsLAN);
 	bool BeginJoinSession(int32 SearchResultIndex);
 	bool BeginDestroySession();
 	void HandleCreateSessionComplete(FName SessionName, bool bWasSuccessful);

@@ -4,7 +4,6 @@
 #include "Animation/AnimSequenceBase.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
-#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
@@ -14,74 +13,70 @@
 #include "Player/LuxCharacter.h"
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
-#include "UObject/ConstructorHelpers.h"
 
-namespace
+const FName R21WeaponSocket(TEXT("38"));
+const FName ThirdPersonHandBone(TEXT("hand_r"));
+const FVector R21WeaponGripLocation(-8.018609, 3.509527, -1.799098);
+const FRotator R21WeaponGripRotation(17.229283, 72.287198, 1.505405);
+const FName R21WeaponMuzzleBone(TEXT("Slide_1"));
+// SKM_Revolver_NoClip has no muzzle socket. These project-owned anchors sit
+// at the barrel opening while following the Marketplace mesh's barrel bone.
+const FVector R21WeaponMuzzleBoneOffset(-0.004073, -5.387779, -0.123886);
+const FRotator R21WeaponMuzzleBoneRotation(-0.010194, 179.969855, 0.0);
+const TStaticArray<FName, ALuxRevolver::ChamberCount> R21BulletBones = {
+	FName(TEXT("Bullet_1")),
+	FName(TEXT("Bullet_2")),
+	FName(TEXT("Bullet_3")),
+	FName(TEXT("Bullet_4")),
+	FName(TEXT("Bullet_5")),
+	FName(TEXT("Bullet_6"))
+};
+// The R21 sequence inserts into the six visible cylinder positions without rotating
+// the Drum bone. These windows were verified by scrubbing the source animation.
+constexpr float R21RoundInsertStartSeconds[ALuxRevolver::ChamberCount] = {
+	2.67f,
+	3.47f,
+	4.37f,
+	5.28f,
+	6.27f,
+	7.34f
+};
+constexpr float R21RoundInsertCommitSeconds[ALuxRevolver::ChamberCount] = {
+	3.17f,
+	4.07f,
+	5.01f,
+	5.94f,
+	6.91f,
+	7.94f
+};
+
+bool ALuxRevolver::TryGetR21RoundInsertWindow(int32 ReloadPosition, float& OutStartSeconds, float& OutCommitSeconds) const
 {
-	const FName R21WeaponSocket(TEXT("38"));
-	const FName ThirdPersonHandBone(TEXT("hand_r"));
-	const FVector R21WeaponGripLocation(-8.018609, 3.509527, -1.799098);
-	const FRotator R21WeaponGripRotation(17.229283, 72.287198, 1.505405);
-	const FName R21WeaponMuzzleBone(TEXT("Slide_1"));
-	// SKM_Revolver_NoClip has no muzzle socket. These project-owned anchors sit
-	// at the barrel opening while following the Marketplace mesh's barrel bone.
-	const FVector R21WeaponMuzzleBoneOffset(-0.004073, -5.387779, -0.123886);
-	const FRotator R21WeaponMuzzleBoneRotation(-0.010194, 179.969855, 0.0);
-	const TStaticArray<FName, ALuxRevolver::ChamberCount> R21BulletBones = {
-		FName(TEXT("Bullet_1")),
-		FName(TEXT("Bullet_2")),
-		FName(TEXT("Bullet_3")),
-		FName(TEXT("Bullet_4")),
-		FName(TEXT("Bullet_5")),
-		FName(TEXT("Bullet_6"))
-	};
-	// The R21 sequence inserts into the six visible cylinder positions without rotating
-	// the Drum bone. These windows were verified by scrubbing the source animation.
-	constexpr float R21RoundInsertStartSeconds[ALuxRevolver::ChamberCount] = {
-		2.67f,
-		3.47f,
-		4.37f,
-		5.28f,
-		6.27f,
-		7.34f
-	};
-	constexpr float R21RoundInsertCommitSeconds[ALuxRevolver::ChamberCount] = {
-		3.17f,
-		4.07f,
-		5.01f,
-		5.94f,
-		6.91f,
-		7.94f
-	};
-
-	bool TryGetR21RoundInsertWindow(int32 ReloadPosition, float& OutStartSeconds, float& OutCommitSeconds)
+	if (ReloadPosition < 1 || ReloadPosition > ALuxRevolver::ChamberCount)
 	{
-		if (ReloadPosition < 1 || ReloadPosition > ALuxRevolver::ChamberCount)
-		{
-			return false;
-		}
-
-		const int32 WindowIndex = ReloadPosition - 1;
-		OutStartSeconds = R21RoundInsertStartSeconds[WindowIndex];
-		OutCommitSeconds = R21RoundInsertCommitSeconds[WindowIndex];
-		return true;
+		return false;
 	}
 
-	const TCHAR* LexToString(ELuxRevolverRoundType RoundType)
+	const int32 WindowIndex = ReloadPosition - 1;
+	OutStartSeconds = R21RoundInsertStartSeconds[WindowIndex];
+	OutCommitSeconds = R21RoundInsertCommitSeconds[WindowIndex];
+	return true;
+}
+
+const TCHAR* ALuxRevolver::LexToString(ELuxRevolverRoundType RoundType) const
+{
+	switch (RoundType)
 	{
-		switch (RoundType)
-		{
-		case ELuxRevolverRoundType::Empty:
-			return TEXT("Empty");
-		case ELuxRevolverRoundType::Live:
-			return TEXT("Live");
-		case ELuxRevolverRoundType::Blank:
-			return TEXT("Blank");
-		case ELuxRevolverRoundType::Rubber:
-			return TEXT("Rubber");
-		default:
-			return TEXT("Unknown");
-		}
+	case ELuxRevolverRoundType::Empty:
+		return TEXT("Empty");
+	case ELuxRevolverRoundType::Live:
+		return TEXT("Live");
+	case ELuxRevolverRoundType::Blank:
+		return TEXT("Blank");
+	case ELuxRevolverRoundType::Rubber:
+		return TEXT("Rubber");
+	default:
+		return TEXT("Unknown");
 	}
 }
 
@@ -122,60 +117,6 @@ ALuxRevolver::ALuxRevolver()
 		R21WeaponMuzzleBoneRotation
 	);
 
-	static ConstructorHelpers::FObjectFinder<USkeletalMesh> WeaponMeshFinder(
-		TEXT("/Game/RevolverFPGM/System/FPWeapon/Mesh/Revolver/SKM_Revolver_NoClip.SKM_Revolver_NoClip"));
-	static ConstructorHelpers::FClassFinder<UAnimInstance> WeaponAnimClassFinder(
-		TEXT("/Game/LUX/Animation/Revolver/ABP_LuxRevolver"));
-	if (WeaponMeshFinder.Succeeded())
-	{
-		FirstPersonWeaponMesh->SetSkeletalMeshAsset(WeaponMeshFinder.Object);
-		ThirdPersonWeaponMesh->SetSkeletalMeshAsset(WeaponMeshFinder.Object);
-	}
-	if (WeaponAnimClassFinder.Succeeded())
-	{
-		FirstPersonWeaponMesh->SetAnimInstanceClass(WeaponAnimClassFinder.Class);
-		ThirdPersonWeaponMesh->SetAnimInstanceClass(WeaponAnimClassFinder.Class);
-	}
-
-	SingleRoundReloadMontage = TSoftObjectPtr<UAnimMontage>(FSoftObjectPath(
-		TEXT("/Game/RevolverFPGM/System/Animation/Reload/SingleBullet/AM_Reload_SingleBullet_Revolver.AM_Reload_SingleBullet_Revolver")
-	));
-	WeaponSingleRoundReloadMontage = TSoftObjectPtr<UAnimMontage>(FSoftObjectPath(
-		TEXT("/Game/RevolverFPGM/System/Animation/Reload/SingleBullet/AM_Wpn_Reload_SingleBullet_Revolver.AM_Wpn_Reload_SingleBullet_Revolver")
-	));
-	AimFireMontage = TSoftObjectPtr<UAnimMontage>(FSoftObjectPath(
-		TEXT("/Game/RevolverFPGM/System/Animation/Fire/Aim/Montages/AM_AimFire_Standard_Revolver.AM_AimFire_Standard_Revolver")
-	));
-	WeaponAimFireMontage = TSoftObjectPtr<UAnimMontage>(FSoftObjectPath(
-		TEXT("/Game/RevolverFPGM/System/Animation/Fire/Aim/Montages/A_Wpn_AimFire_Standard_Revolver_Montage.A_Wpn_AimFire_Standard_Revolver_Montage")
-	));
-	HipFireMontage = TSoftObjectPtr<UAnimMontage>(FSoftObjectPath(
-		TEXT("/Game/RevolverFPGM/System/Animation/Fire/NoAim/Montages/AM_Fire_NoAim_Standard_Revolver.AM_Fire_NoAim_Standard_Revolver")
-	));
-	WeaponHipFireMontage = TSoftObjectPtr<UAnimMontage>(FSoftObjectPath(
-		TEXT("/Game/RevolverFPGM/System/Animation/Fire/NoAim/Montages/A_Wpn_Fire_NoAim_Standard_Revolver_Montage.A_Wpn_Fire_NoAim_Standard_Revolver_Montage")
-	));
-	ThirdPersonHipFireAnimation = TSoftObjectPtr<UAnimSequenceBase>(FSoftObjectPath(
-		TEXT("/Game/LUX/Animation/Revolver/ThirdPerson/A_Lux_TP_Revolver_FireHip.A_Lux_TP_Revolver_FireHip")
-	));
-	ThirdPersonAimFireAnimation = TSoftObjectPtr<UAnimSequenceBase>(FSoftObjectPath(
-		TEXT("/Game/LUX/Animation/Revolver/ThirdPerson/A_Lux_TP_Revolver_FireAim.A_Lux_TP_Revolver_FireAim")
-	));
-	ThirdPersonReloadAnimation = TSoftObjectPtr<UAnimSequenceBase>(FSoftObjectPath(
-		TEXT("/Game/LUX/Animation/Revolver/ThirdPerson/A_Lux_TP_Revolver_ReloadSingle.A_Lux_TP_Revolver_ReloadSingle")
-	));
-	MuzzleFlashSystem = TSoftObjectPtr<UNiagaraSystem>(FSoftObjectPath(
-		TEXT("/Game/MuzzleFlash/MuzzleFlash/Niagara/NS_MuzzleFlash.NS_MuzzleFlash")
-	));
-	DryFireSound = TSoftObjectPtr<USoundBase>(FSoftObjectPath(
-		TEXT("/Game/RevolverFPGM/System/Sounds/Revolver/Cue/SC_Trigger_Revolver.SC_Trigger_Revolver")
-	));
-	CylinderOpenSound = TSoftObjectPtr<USoundBase>(FSoftObjectPath(
-		TEXT("/Game/RevolverFPGM/System/Sounds/Revolver/Cue/SC_Door_Revolver.SC_Door_Revolver")
-	));
-	CylinderCloseSound = TSoftObjectPtr<USoundBase>(FSoftObjectPath(
-		TEXT("/Game/RevolverFPGM/System/Sounds/Revolver/Cue/SC_Close_Drum_Revolver.SC_Close_Drum_Revolver")
-	));
 	for (ELuxRevolverRoundType& RoundType : ChamberRoundTypes)
 	{
 		RoundType = ELuxRevolverRoundType::Empty;

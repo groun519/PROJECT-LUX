@@ -66,6 +66,8 @@ public:
 
 private:
 	friend class FLuxStationaryTurnTest;
+	float ResolveViewYaw(const class ALuxCharacter& Character) const;
+	double ResolveNearestContinuousAngle(double ReferenceAngle, float NormalizedTargetYaw) const;
 	void InitializeRotationState(const class ALuxCharacter& Character);
 	float UpdateViewState(float ViewYaw);
 	void UpdateMovementState(const class ALuxCharacter& Character);

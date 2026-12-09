@@ -5,6 +5,8 @@
 #include "LuxPlayerController.generated.h"
 
 enum class ELuxRevolverRoundType : uint8;
+class ALuxRevolver;
+class ULuxSessionSubsystem;
 
 UCLASS()
 class PROJECT_LUX_API ALuxPlayerController : public APlayerController
@@ -13,11 +15,7 @@ class PROJECT_LUX_API ALuxPlayerController : public APlayerController
 
 public:
 	UFUNCTION(Exec)
-	void LuxSessionCreate(
-		int32 MaxPlayers = 6,
-		bool bIsLAN = true,
-		FString ListenMapPath = TEXT("/Game/LUX/Maps/L_FPS_TestFacility")
-	);
+	void LuxSessionCreate(int32 MaxPlayers = 6, bool bIsLAN = true);
 
 	UFUNCTION(Exec)
 	void LuxSessionFind(int32 MaxSearchResults = 50, bool bIsLAN = true);
@@ -38,6 +36,9 @@ public:
 	void LuxLoadRound(FString RoundType, int32 ReloadPosition = 1);
 
 private:
+	ULuxSessionSubsystem* GetLuxSessionSubsystem() const;
+	ALuxRevolver* GetEquippedRevolver() const;
+
 	UFUNCTION(Server, Reliable)
 	void ServerLoadRoundForDevelopment(ELuxRevolverRoundType RoundType, uint8 ReloadPosition);
 

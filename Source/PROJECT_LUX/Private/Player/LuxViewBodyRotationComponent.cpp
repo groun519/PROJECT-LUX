@@ -5,29 +5,20 @@
 #include "Net/UnrealNetwork.h"
 #include "Player/LuxCharacter.h"
 
-namespace
+float ULuxViewBodyRotationComponent::ResolveViewYaw(const ALuxCharacter& Character) const
 {
-	float ResolveViewYaw(const ALuxCharacter& Character)
-	{
-		// Server movement receives ControlRotation before the remote camera cache.
-		// Simulated proxies have no controller; their actor yaw carries view yaw.
-		return FRotator::NormalizeAxis(Character.GetController()
-			? Character.GetControlRotation().Yaw : Character.GetActorRotation().Yaw);
-	}
+	// Server movement receives ControlRotation before the remote camera cache.
+	// Simulated proxies have no controller; their actor yaw carries view yaw.
+	return FRotator::NormalizeAxis(Character.GetController()
+		? Character.GetControlRotation().Yaw : Character.GetActorRotation().Yaw);
+}
 
-	double ResolveNearestContinuousAngle(double ReferenceAngle, float NormalizedTargetYaw)
-	{
-		return ReferenceAngle + FMath::FindDeltaAngleDegrees(
-			FRotator::NormalizeAxis(static_cast<float>(ReferenceAngle)),
-			NormalizedTargetYaw
-		);
-	}
-
-	float SmoothStep(float Value)
-	{
-		const float ClampedValue = FMath::Clamp(Value, 0.0f, 1.0f);
-		return ClampedValue * ClampedValue * (3.0f - 2.0f * ClampedValue);
-	}
+double ULuxViewBodyRotationComponent::ResolveNearestContinuousAngle(double ReferenceAngle, float NormalizedTargetYaw) const
+{
+	return ReferenceAngle + FMath::FindDeltaAngleDegrees(
+		FRotator::NormalizeAxis(static_cast<float>(ReferenceAngle)),
+		NormalizedTargetYaw
+	);
 }
 
 ULuxViewBodyRotationComponent::ULuxViewBodyRotationComponent()
@@ -298,7 +289,7 @@ void ULuxViewBodyRotationComponent::UpdateMovingBody(float DeltaTime)
 			MovingHardYawLimit - MovingSoftYawLimit,
 			KINDA_SMALL_NUMBER
 		);
-		const float CorrectionAlpha = SmoothStep(
+		const float CorrectionAlpha = FMath::SmoothStep(0.0f, 1.0f,
 			(ContinuousResidualMagnitude - MovingSoftYawLimit) / LimitRange
 		);
 		const float DesiredResidualMagnitude = FMath::Lerp(
@@ -332,7 +323,7 @@ void ULuxViewBodyRotationComponent::UpdateMovingBody(float DeltaTime)
 	float DesiredBodyAngularVelocity = 0.0f;
 	if (bHasBodyTarget && FMath::Abs(BodyTargetDelta) > KINDA_SMALL_NUMBER)
 	{
-		const float SpeedAlpha = SmoothStep(
+		const float SpeedAlpha = FMath::SmoothStep(0.0f, 1.0f,
 			FMath::Abs(static_cast<float>(BodyTargetDelta)) / FullSpeedBodyDelta
 		);
 		DesiredBodyAngularVelocity = FMath::Sign(BodyTargetDelta)
@@ -424,6 +415,14 @@ void ULuxViewBodyRotationComponent::TickComponent(
 		CancelTurnInPlace();
 		DesiredVisualBodyYaw = VisualBodyYaw;
 		BodyAngularVelocity = 0.0f;
+		return;
+	}
+	if (Character->IsCrouched())
+	{
+		// Standing foot-turn clips must not lift a crouched character upright.
+		TurnIntentTravelDegrees = 0.0f;
+		CancelTurnInPlace();
+		UpdateMovingBody(DeltaTime);
 		return;
 	}
 

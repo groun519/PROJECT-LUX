@@ -525,13 +525,13 @@ Session Backend:
 - 검색 결과는 Session ID, Host 이름, Ping, 현재/최대 인원, LAN 여부만 담은 프로젝트용 `FLuxSessionSearchResult`로 노출
 - 각 Create/Join 요청에서 `LuxSession_<runtime GUID>` 형식의 로컬 Session 이름을 생성하고 `NAME_GameSession`에 의존하지 않음
 - 기존 Active Session이 있으면 Destroy 완료 후 대기 중인 Create/Join을 이어가도록 Session 수명 순서를 보장
-- Host는 Create 성공 후 지정 Map에 `?listen` Server Travel, Client는 Join 성공 후 Resolve된 주소로 Client Travel
+- Host는 Create 성공 후 설정된 기본 Map에 `?listen` Server Travel, Client는 Join 성공 후 Resolve된 주소로 Client Travel
 - LAN과 Online 설정이 동일 API를 사용하며 Online 모드에서는 Presence/Lobby 기반 Session 설정 사용
 - GameInstance Subsystem 종료 시 남은 Delegate를 해제하고 Active Session 정리를 요청
 
 UI 독립 진입점:
 
-- `LuxSessionCreate <MaxPlayers> <bIsLAN> <ListenMapPath>`
+- `LuxSessionCreate <MaxPlayers> <bIsLAN>`
 - `LuxSessionFind <MaxSearchResults> <bIsLAN>`
 - `LuxSessionJoin <SearchResultIndex>`
 - `LuxSessionDestroy`

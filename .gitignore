@@ -78,6 +78,7 @@ DerivedDataCache/*
 # Marketplace/Fab assets installed locally (do not redistribute)
 /Content/AnimStarterPack/
 /Content/BigStarStation/
+/Content/External/FPSTemplate/
 /Content/GaspFix/
 /Content/MuzzleFlash/
 /Content/Realistic_Starter_VFX_Pack_Vol2/

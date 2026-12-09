@@ -221,6 +221,13 @@ Phase 01 검증:
 
 현재 상태: **Adopt / Phase 01-A Validated**
 
+런타임 에셋 연결:
+
+- `BP_LuxGameMode`가 `BP_LuxCharacter`를 플레이어로 지정한다.
+- `BP_LuxCharacter`에서 캐릭터 메시, 팔, AnimBP, 입력과 기본 리볼버 클래스를 지정한다.
+- `BP_LuxRevolver`에서 총기 메시, AnimBP, 발사·재장전 애니메이션과 VFX/SFX를 지정한다.
+- `ABP_LuxCharacter`에서 점프 및 제자리 회전 애니메이션을 지정한다.
+
 오디오 방향:
 
 - 트레일러에서 리볼버 사운드가 확인되었으므로 우선 R21 내부 SFX 사용을 전제로 한다.
@@ -239,7 +246,7 @@ https://www.fab.com/listings/509f8c0a-3eb8-46cb-bda9-3cf1a48d6aa0
 - Vault 식별 경로: `Pistol_and_Rifle_Locomotion_Animations_1700-509f8c0a`
 - 원본 Content 경로: `/Game/GaspFix/Animations/Pistol/TurnInPlace`
 - 원본 Skeleton: `/Game/GaspFix/Characters/UEFN_Mannequin/Meshes/SKM_UEFN_Mannequin_Skeleton`
-- Casual 01 Retarget 결과: `/Game/GaspFix/Animations/Pistol/TurnInPlace/Casual01`
+- Casual 01 Retarget 결과: `/Game/LUX/Animation/Retarget/TurnInPlace`
 - 사용 범위: 권총 Stand Turn 45 / 90 / 135 / 180도, 좌우 각 1개
 
 적용 결과:
@@ -249,7 +256,7 @@ https://www.fab.com/listings/509f8c0a-3eb8-46cb-bda9-3cf1a48d6aa0
 - 하체 `TurnInPlaceGroup.TurnInPlaceSlot`과 상체 Fire / Reload `DefaultSlot`을 분리해 동시 재생 경로 충돌 방지
 - 정지 상태에서 시선-몸 차이 60도 이후 같은 방향 입력 12도를 확인해 Turn을 시작하며, 잔여각 100도 초과 시 해부학적 보정으로 회전 시작
 - 45도 단위로 선택한 clip은 기본 1.5배속으로 재생하고, 같은 방향 요청에는 재시작하지 않음. 몸 회전 완료 후 발 디딤은 마무리하며 이동/사망 시 Blend Out
-- 원본, Retarget 결과 및 IK Rig는 `/Content/GaspFix/` 아래 로컬 전용으로 유지하며 Git 배포에서 제외
+- 원본과 IK Rig는 `/Content/GaspFix/` 아래 로컬 전용으로 유지하고, 프로젝트에서 사용하는 Retarget 결과는 `Content/LUX`에 보관
 - Fab 페이지는 UEFN Mannequin 기반과 기본 IK Retarget 필요성을 명시한다. 실제 취득 라이선스는 사용자 Fab 라이브러리 기록을 기준으로 하며 저장소에는 원본을 재배포하지 않는다.
 
 현재 상태: **Local Prototype Use / Turn-In-Place Validated**
@@ -258,10 +265,26 @@ https://www.fab.com/listings/509f8c0a-3eb8-46cb-bda9-3cf1a48d6aa0
 
 - 동일 Fab FBX 배포본의 권총 Jump 5종(Start L/R, Fall Loop, Land L/R)을 사용한다.
 - 원본: `/Game/GaspFix/Animations/Pistol/Jump` (UEFN Mannequin Skeleton).
-- Casual 01 Retarget: `/Game/GaspFix/Animations/Pistol/Jump/Casual01` (`SK_Mannequin` Skeleton).
+- Casual 01 Retarget: `/Game/LUX/Animation/Retarget/Jump` (`SK_Mannequin` Skeleton).
 - `Force Root Lock`을 적용하고 캐릭터 이동은 `CharacterMovement`가 담당한다.
 - `/Content/GaspFix/`는 `.gitignore`로 제외된 로컬 전용 경로다.
 - UE 5.8 빌드와 3인 PIE 동작 검증 완료. 시각적 품질 확인은 남아 있다.
+
+### 1.4-C 3인칭 앉기 - Animation Starter Pack / FPS Template
+
+- Phase 00에서 미확정으로 제외했던 Crouch를 사용자 요청으로 별도 후속 범위에서 채택했다.
+- 원본: `/Game/AnimStarterPack`의 Rifle Hip Crouch Idle 및 전·후·좌·우 Walk 5종.
+- 기존 `RTG_AnimStarterPack_To_Casual01`로 `/Game/LUX/Animation/Retarget/A_Lux_Crouch_*`에 Retarget했다.
+- `/Game/LUX/Animation/Locomotion/BS_Lux_Crouch`에서 방향·속도 기반 하체 포즈를 만들고 기존 리볼버 상체 레이어를 유지한다.
+- Ctrl 홀드 입력과 캡슐·이동속도·네트워크 상태는 Unreal `ACharacter::Crouch` / `CharacterMovement`가 담당한다.
+- 앉기는 지상에서만 적용한다. 공중에서 Ctrl을 누른 채 착지하면 앉고, 착지 전에 놓으면 서 있는 상태를 유지한다.
+- 앉은 상태에는 서서 도는 Turn-in-Place 발 애니메이션을 재생하지 않는다. 전용 앉은 회전 애니메이션은 현재 범위에 포함하지 않는다.
+- UE 5.8 빌드, AnimBP 컴파일, 3인 PIE의 클라이언트 앉기·이동·일어서기 상태 복제를 확인했다. 실제 Ctrl 키와 자세의 시각적 체감은 사용자 검수 대기다.
+- 첫 제작 시 `BS_Lux_Crouch`의 샘플 배치는 저장됐지만 런타임 재샘플링 데이터가 저장되지 않아 앉기 상태에서도 서 있는 포즈가 재생됐다. BlendSpace Editor에서 재샘플링한 뒤 에셋을 dirty 처리해 다시 저장했다.
+- 수정 후 3인 PIE에서 앉기 포즈와 복귀를 본 위치로 검증했다. 세 관점 모두 머리 높이가 약 169→111 cm로 낮아지고 발 높이는 약 21→24 cm로 유지되며, 일어서면 원래 높이로 복귀한다. 실제 Ctrl 키 입력과 이동 중 시각적 체감은 사용자 검수 대기다.
+- 후속 실험: 보유 FPS Template의 `MM_Pistol_Crouch_Idle`을 FBX로 추출하여 `/Game/External/FPSTemplate`에 로컬 전용으로 가져오고, 기존 Gasp IK Retargeter로 Casual 01에 리타겟했다. `BS_Lux_Crouch`의 Idle 샘플만 해당 결과로 바꾸었으며 이동 샘플과 리볼버 상체 레이어는 유지한다.
+- 리타겟된 Idle은 `/Game/LUX/Animation/Retarget/A_Lux_Crouch_Idle_FPSTemplate`에 보관하며 BlendSpace에서 직접 참조한다. 원본은 `/Content/External/FPSTemplate/`에서 Git 제외한다. 기존 Casual 01 메시와 Skeleton은 여전히 로컬 외부 에셋으로 필요하다.
+- 실험 검증: UE 5.8 Development Editor 빌드와 에셋 재로드를 확인했다. 3인 PIE에서 호스트에 자동 앉기 요청을 유지하고 테스트 중 숨겨진 메시의 포즈 평가를 강제했을 때, 세 월드에서 앉기 상태와 새 Idle 골반 높이(약 40.3cm)를 확인했다. 실제 Ctrl 입력, 움직임 전환과 화면상 품질은 확인하지 않았다.
 
 ---
 
