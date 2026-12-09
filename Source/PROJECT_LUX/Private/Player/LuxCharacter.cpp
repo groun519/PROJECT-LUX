@@ -126,7 +126,7 @@ void ALuxCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
 	DOREPLIFETIME(ALuxCharacter, EquippedRevolver);
-	DOREPLIFETIME(ALuxCharacter, bIsDead);
+	DOREPLIFETIME(ALuxCharacter, DeathState);
 	DOREPLIFETIME_CONDITION(ALuxCharacter, bIsAiming, COND_SkipOwner);
 }
 
@@ -137,7 +137,7 @@ ALuxRevolver* ALuxCharacter::GetEquippedRevolver() const
 
 bool ALuxCharacter::IsDead() const
 {
-	return bIsDead;
+	return DeathState.bIsDead;
 }
 
 bool ALuxCharacter::IsAiming() const
@@ -157,7 +157,7 @@ bool ALuxCharacter::SetAimingForDevelopment(bool bNewAiming)
 		return false;
 	}
 
-	bIsAiming = bNewAiming && !bIsDead;
+	bIsAiming = bNewAiming && !DeathState.bIsDead;
 	ForceNetUpdate();
 	return true;
 }
@@ -236,12 +236,26 @@ void ALuxCharacter::StopThirdPersonUpperBodyAnimation(float BlendOutSeconds)
 
 bool ALuxCharacter::Die()
 {
-	if (!HasAuthority() || bIsDead)
+	return DieFromHit(FHitResult(), 0.0f);
+}
+
+bool ALuxCharacter::DieFromHit(const FHitResult& Hit, float ImpulseStrength)
+{
+	if (!HasAuthority() || DeathState.bIsDead)
 	{
 		return false;
 	}
 
-	bIsDead = true;
+	DeathState.InitialVelocity = GetVelocity();
+	DeathState.ImpulseStrength = FMath::Max(0.0f, ImpulseStrength);
+	FClosestPointOnPhysicsAsset ClosestBody;
+	if (Hit.bBlockingHit && GetMesh()->GetClosestPointOnPhysicsAsset(Hit.ImpactPoint, ClosestBody, false))
+	{
+		DeathState.ImpactBone = ClosestBody.BoneName;
+		DeathState.ImpactOffset = GetMesh()->GetSocketTransform(ClosestBody.BoneName).InverseTransformPosition(Hit.ImpactPoint);
+		DeathState.ImpactDirection = (Hit.TraceEnd - Hit.TraceStart).GetSafeNormal();
+	}
+	DeathState.bIsDead = true;
 	bIsAiming = false;
 	bLocalAimIntent = false;
 	ApplyDeathState();
@@ -254,9 +268,9 @@ void ALuxCharacter::OnRep_EquippedRevolver()
 	AttachEquippedRevolver();
 }
 
-void ALuxCharacter::OnRep_IsDead()
+void ALuxCharacter::OnRep_DeathState()
 {
-	if (bIsDead)
+	if (DeathState.bIsDead)
 	{
 		ApplyDeathState();
 	}
@@ -264,6 +278,11 @@ void ALuxCharacter::OnRep_IsDead()
 
 void ALuxCharacter::ApplyDeathState()
 {
+	FVector ImpactLocation = FVector::ZeroVector;
+	if (!DeathState.ImpactBone.IsNone())
+	{
+		ImpactLocation = GetMesh()->GetSocketTransform(DeathState.ImpactBone).TransformPosition(DeathState.ImpactOffset);
+	}
 	bIsAiming = false;
 	bLocalAimIntent = false;
 	UpdateFirstPersonAimAnimation();
@@ -275,7 +294,6 @@ void ALuxCharacter::ApplyDeathState()
 	GetCharacterMovement()->StopMovementImmediately();
 	GetCharacterMovement()->DisableMovement();
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	if (EquippedRevolver)
 	{
 		EquippedRevolver->StopOwnerPresentation();
@@ -287,6 +305,16 @@ void ALuxCharacter::ApplyDeathState()
 	if (FirstPersonArms)
 	{
 		FirstPersonArms->SetVisibility(false, true);
+	}
+	StopThirdPersonUpperBodyAnimation(0.0f);
+	GetMesh()->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+	GetMesh()->SetCollisionProfileName(TEXT("Ragdoll"));
+	GetMesh()->SetAllBodiesSimulatePhysics(true);
+	GetMesh()->SetAllPhysicsLinearVelocity(DeathState.InitialVelocity);
+	GetMesh()->WakeAllRigidBodies();
+	if (!DeathState.ImpactBone.IsNone())
+	{
+		GetMesh()->AddImpulseAtLocation(DeathState.ImpactDirection * DeathState.ImpulseStrength, ImpactLocation, DeathState.ImpactBone);
 	}
 }
 
@@ -412,7 +440,7 @@ void ALuxCharacter::AimStopped(const FInputActionValue& Value)
 
 void ALuxCharacter::SetAiming(bool bNewAiming)
 {
-	bNewAiming = bNewAiming && !bIsDead;
+	bNewAiming = bNewAiming && !DeathState.bIsDead;
 	if (bLocalAimIntent == bNewAiming)
 	{
 		return;
@@ -433,7 +461,7 @@ void ALuxCharacter::SetAiming(bool bNewAiming)
 
 void ALuxCharacter::ServerSetAiming_Implementation(bool bNewAiming)
 {
-	bIsAiming = bNewAiming && !bIsDead;
+	bIsAiming = bNewAiming && !DeathState.bIsDead;
 	ForceNetUpdate();
 }
 
@@ -443,7 +471,7 @@ void ALuxCharacter::UpdateFirstPersonAimAnimation()
 		FirstPersonArms ? Cast<ULuxFirstPersonAnimInstance>(FirstPersonArms->GetAnimInstance()) : nullptr;
 	if (AnimInstance)
 	{
-		AnimInstance->SetAiming(IsAiming() && !bIsDead);
+		AnimInstance->SetAiming(IsAiming() && !DeathState.bIsDead);
 	}
 }
 
@@ -454,7 +482,7 @@ void ALuxCharacter::UpdateFirstPersonPresentation(float DeltaSeconds)
 		return;
 	}
 
-	const float TargetFieldOfView = IsAiming() && !bIsDead ? AimFieldOfView : DefaultFieldOfView;
+	const float TargetFieldOfView = IsAiming() && !DeathState.bIsDead ? AimFieldOfView : DefaultFieldOfView;
 	FirstPersonCamera->SetFieldOfView(FMath::FInterpTo(
 		FirstPersonCamera->FieldOfView,
 		TargetFieldOfView,
@@ -472,7 +500,7 @@ void ALuxCharacter::UpdateFirstPersonPresentation(float DeltaSeconds)
 
 void ALuxCharacter::CrouchStarted(const FInputActionValue& Value)
 {
-	if (!bIsDead && Value.Get<bool>())
+	if (!DeathState.bIsDead && Value.Get<bool>())
 	{
 		Crouch();
 	}
@@ -486,7 +514,7 @@ void ALuxCharacter::CrouchStopped(const FInputActionValue& Value)
 
 void ALuxCharacter::Fire(const FInputActionValue& Value)
 {
-	if (!bIsDead && Value.Get<bool>() && EquippedRevolver)
+	if (!DeathState.bIsDead && Value.Get<bool>() && EquippedRevolver)
 	{
 		EquippedRevolver->RequestFire();
 	}
@@ -494,7 +522,7 @@ void ALuxCharacter::Fire(const FInputActionValue& Value)
 
 void ALuxCharacter::Reload(const FInputActionValue& Value)
 {
-	if (bIsDead || !Value.Get<bool>() || !EquippedRevolver)
+	if (DeathState.bIsDead || !Value.Get<bool>() || !EquippedRevolver)
 	{
 		return;
 	}
@@ -554,7 +582,7 @@ void ALuxCharacter::ReloadAtPosition(int32 ReloadPosition)
 	(void)ReloadPosition;
 #else
 	if (
-		bIsDead
+		DeathState.bIsDead
 		|| !EquippedRevolver
 		|| !EquippedRevolver->IsCylinderOpen()
 		|| EquippedRevolver->IsRoundInsertionPending()

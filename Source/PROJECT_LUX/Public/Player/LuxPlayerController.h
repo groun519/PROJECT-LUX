@@ -14,6 +14,8 @@ class PROJECT_LUX_API ALuxPlayerController : public APlayerController
 	GENERATED_BODY()
 
 public:
+	ALuxPlayerController();
+
 	UFUNCTION(Exec)
 	void LuxSessionCreate(int32 MaxPlayers = 6, bool bIsLAN = true);
 

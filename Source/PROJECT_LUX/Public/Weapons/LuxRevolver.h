@@ -213,7 +213,7 @@ private:
 	void PlaySoundForRemote(USoundBase* Sound) const;
 	void StopReloadPresentation();
 	void StopThirdPersonReloadPresentation();
-	ALuxCharacter* TraceCharacter(const ALuxCharacter* EquippedCharacter) const;
+	ALuxCharacter* TraceCharacter(const ALuxCharacter* EquippedCharacter, FHitResult& OutHit) const;
 	bool TryCancelReload();
 	bool TryCloseCylinder();
 	bool TryOpenCylinder();
@@ -372,6 +372,9 @@ private:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Revolver|Fire", meta = (ClampMin = "100.0"))
 	float TraceRange = 10000.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Revolver|Fire", meta = (ClampMin = "0.0"))
+	float RagdollImpulseStrength = 15000.0f;
 
 	double LastFireServerTimeSeconds = -1.0;
 	double LastLocalFirePresentationTimeSeconds = -1.0;

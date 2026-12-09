@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/NetSerialization.h"
 #include "GameFramework/Character.h"
 #include "LuxCharacter.generated.h"
 
@@ -14,6 +15,30 @@ class USkeletalMeshComponent;
 class ULuxViewBodyRotationComponent;
 class ALuxRevolver;
 struct FInputActionValue;
+
+USTRUCT()
+struct FLuxDeathState
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	bool bIsDead = false;
+
+	UPROPERTY()
+	FName ImpactBone = NAME_None;
+
+	UPROPERTY()
+	FVector_NetQuantizeNormal ImpactDirection = FVector::ZeroVector;
+
+	UPROPERTY()
+	FVector_NetQuantize10 ImpactOffset = FVector::ZeroVector;
+
+	UPROPERTY()
+	FVector_NetQuantize10 InitialVelocity = FVector::ZeroVector;
+
+	UPROPERTY()
+	float ImpulseStrength = 0.0f;
+};
 
 UCLASS()
 class PROJECT_LUX_API ALuxCharacter : public ACharacter
@@ -62,6 +87,7 @@ public:
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "State")
 	bool Die();
+	bool DieFromHit(const FHitResult& Hit, float ImpulseStrength);
 
 	ULuxViewBodyRotationComponent* GetViewBodyRotationComponent() const;
 
@@ -73,7 +99,7 @@ private:
 	void OnRep_EquippedRevolver();
 
 	UFUNCTION()
-	void OnRep_IsDead();
+	void OnRep_DeathState();
 
 	void ApplyDeathState();
 	void AttachEquippedRevolver();
@@ -121,8 +147,8 @@ private:
 	UPROPERTY(ReplicatedUsing = OnRep_EquippedRevolver, VisibleInstanceOnly, BlueprintReadOnly, Category = "Revolver", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<ALuxRevolver> EquippedRevolver;
 
-	UPROPERTY(ReplicatedUsing = OnRep_IsDead, VisibleInstanceOnly, BlueprintReadOnly, Category = "State", meta = (AllowPrivateAccess = "true"))
-	bool bIsDead = false;
+	UPROPERTY(ReplicatedUsing = OnRep_DeathState, VisibleInstanceOnly, Category = "State")
+	FLuxDeathState DeathState;
 
 	// Server-authoritative state for remote presentation. The owner uses bLocalAimIntent immediately.
 	UPROPERTY(Replicated, VisibleInstanceOnly, BlueprintReadOnly, Category = "Revolver", meta = (AllowPrivateAccess = "true"))

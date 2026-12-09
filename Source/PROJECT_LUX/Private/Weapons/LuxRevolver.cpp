@@ -652,9 +652,10 @@ bool ALuxRevolver::ResolveServerFire(bool& bOutDryFire)
 	}
 
 	ALuxCharacter* HitCharacter = nullptr;
+	FHitResult HitResult;
 	if (RoundType == ELuxRevolverRoundType::Live || RoundType == ELuxRevolverRoundType::Rubber)
 	{
-		HitCharacter = TraceCharacter(EquippedCharacter);
+		HitCharacter = TraceCharacter(EquippedCharacter, HitResult);
 	}
 
 	if (RoundType == ELuxRevolverRoundType::Live)
@@ -662,7 +663,7 @@ bool ALuxRevolver::ResolveServerFire(bool& bOutDryFire)
 		LastFireResultForDevelopment = TEXT("Live");
 		if (HitCharacter)
 		{
-			HitCharacter->Die();
+			HitCharacter->DieFromHit(HitResult, RagdollImpulseStrength);
 		}
 	}
 	else if (RoundType == ELuxRevolverRoundType::Blank)
@@ -1277,7 +1278,7 @@ bool ALuxRevolver::TryOpenCylinder()
 	return true;
 }
 
-ALuxCharacter* ALuxRevolver::TraceCharacter(const ALuxCharacter* EquippedCharacter) const
+ALuxCharacter* ALuxRevolver::TraceCharacter(const ALuxCharacter* EquippedCharacter, FHitResult& OutHit) const
 {
 	if (!EquippedCharacter || !GetWorld())
 	{
@@ -1291,15 +1292,14 @@ ALuxCharacter* ALuxRevolver::TraceCharacter(const ALuxCharacter* EquippedCharact
 
 	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(LuxRevolverFire), true, EquippedCharacter);
 	QueryParams.AddIgnoredActor(this);
-	FHitResult HitResult;
 	GetWorld()->LineTraceSingleByChannel(
-		HitResult,
+		OutHit,
 		TraceStart,
 		TraceEnd,
 		ECC_Visibility,
 		QueryParams
 	);
-	return Cast<ALuxCharacter>(HitResult.GetActor());
+	return Cast<ALuxCharacter>(OutHit.GetActor());
 }
 
 void ALuxRevolver::ConsumeCurrentRoundAndAdvance()

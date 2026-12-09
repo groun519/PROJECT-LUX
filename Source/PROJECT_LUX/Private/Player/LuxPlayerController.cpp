@@ -1,8 +1,14 @@
 #include "Player/LuxPlayerController.h"
 
+#include "Debug/LuxCheatManager.h"
 #include "Framework/LuxSessionSubsystem.h"
 #include "Player/LuxCharacter.h"
 #include "Weapons/LuxRevolver.h"
+
+ALuxPlayerController::ALuxPlayerController()
+{
+	CheatClass = ULuxCheatManager::StaticClass();
+}
 
 ULuxSessionSubsystem* ALuxPlayerController::GetLuxSessionSubsystem() const
 {
