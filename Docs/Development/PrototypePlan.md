@@ -1,7 +1,7 @@
 # PROJECT LUX - Prototype Development Roadmap
 
 > 문서 상태: Pre-Production / Implementation Roadmap  
-> 기준 엔진: Unreal Engine 5.8  
+> 기준 엔진: Unreal Engine 5.9<br>
 > 목적: PROJECT LUX의 전체 개발 순서를 요약하고, 현재 확정된 초기 구현 범위를 Codex가 별도 설계 논의 없이 실행할 수 있도록 Phase 문서로 연결한다.
 
 ---
