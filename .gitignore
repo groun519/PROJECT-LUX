@@ -45,7 +45,9 @@ LocalChangesReviewTool/
 
 # Precompiled Assets
 SourceArt/**/*.png
+!SourceArt/UI/SettingsTab.png
 SourceArt/**/*.tga
+/SourceArt/Fonts/Pretendard/*.otf
 
 # Binary Files
 Binaries/*
@@ -84,6 +86,7 @@ DerivedDataCache/*
 /Content/Realistic_Starter_VFX_Pack_Vol2/
 /Content/RevolverFPGM/
 /Content/SCK_Casual01/
+/Content/Vefects/
 
 # Marketplace/Fab asset preview images
 /RevolverFPGM.png

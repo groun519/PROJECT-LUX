@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Within Us — 메인 메뉴 목업</title>
+  <style>
+    :root { color-scheme: dark; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; background: #080c0c; color: #f3f5f4; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100svh; }
+    button { font: inherit; }
+    .frame { min-height: 100svh; padding: clamp(32px, 7.5vw, 108px); }
+    .brand h1 { margin: 0; font-family: "Segoe UI", sans-serif; font-size: clamp(42px, 6vw, 78px); font-weight: 800; letter-spacing: .025em; line-height: 1; }
+    .brand h1 span { color: #b6d2cb; }
+    main { padding: clamp(70px, 14vh, 120px) 0 0 12px; }
+    .screen { width: min(350px, 100%); }
+    .screen[hidden] { display: none; }
+    .menu { display: grid; gap: 2px; }
+    .item { --marker: #80c2b5; position: relative; isolation: isolate; display: block; width: 100%; min-height: 40px; padding: 5px 16px 5px 26px; border: 0; background: transparent; color: #e2eee9; text-align: left; font-size: clamp(20px, 2.2vw, 27px); line-height: 1.15; font-weight: 600; cursor: pointer; transition: color .15s ease; }
+    :is(#main, #play) .item { --marker: #303535; --highlight: #ced1ce; width: fit-content; min-width: 190px; color: #f3f5f4; }
+    :is(#main, #play) .item[data-open="play"], #play .item[data-panel="create"] { --highlight: #9cc7bf; }
+    #main .item[data-open="play"] { color: #c8cecb; }
+    #main .item[data-exit], #play .item[data-open="main"] { --highlight: #d58782; }
+    .item.primary-item { min-height: 50px; font-size: clamp(25px, 2.75vw, 33.75px); }
+    .item.sub-item { padding-left: 34px; }
+    .item::before { content: ""; position: absolute; left: 7px; top: 50%; width: 7px; height: 7px; background: var(--marker); transform: translateY(-50%); opacity: 0; transition: opacity .15s ease; }
+    .item.sub-item::before { left: 15px; }
+    :is(#main, #play) .item::after { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--highlight); clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); opacity: 0; transition: opacity .15s ease; }
+    :is(#main, #play) .item:hover:not(:disabled), :is(#main, #play) .item:focus-visible { color: #111616; }
+    :is(#main, #play) .item:hover:not(:disabled)::after, :is(#main, #play) .item:focus-visible::after { opacity: 1; }
+    .item:hover:not(:disabled)::before, .item:focus-visible::before { opacity: 1; }
+    button:focus-visible { outline: 1px solid #c5ddda; outline-offset: 3px; }
+    .item:disabled { background: transparent; color: #69716f; cursor: default; }
+    #play { width: min(1040px, 100%); }
+    #play:not([hidden]) { display: grid; grid-template-columns: minmax(210px, 260px) minmax(0, 1fr); gap: clamp(32px, 5vw, 72px); align-items: start; }
+    .browser-title { margin: 0 0 22px; font-size: 21px; font-weight: 600; }
+    .room-header, .room-row { display: grid; grid-template-columns: minmax(0, 1fr) 78px 68px; align-items: center; gap: 16px; }
+    .room-header { padding: 0 14px 10px; border-bottom: 1px solid #48514e; color: #aab8b3; font-size: 13px; }
+    .room-list { min-height: 174px; margin: 0; padding: 0; list-style: none; }
+    .room-row { min-height: 58px; padding: 8px 14px; border-bottom: 1px solid #252e2c; color: #e4eae7; }
+    .room-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .room-count { color: #b7c4bf; font-size: 14px; }
+    .join-button { padding: 6px 12px; border: 1px solid #5b6c66; background: transparent; color: #e4eae7; cursor: pointer; font-size: 14px; }
+    .join-button:hover { border-color: #9cc7bf; color: #fff; }
+    .join-button:disabled { color: #89958f; border-color: #3d4843; cursor: default; }
+    dialog { width: min(620px, calc(100% - 40px)); padding: clamp(24px, 4vw, 40px); border: 1px solid #47504e; background: #1b2120; color: #e9eeee; box-shadow: 0 20px 80px #0009; }
+    dialog::backdrop { background: #080b0bc7; }
+    .dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding-bottom: 22px; border-bottom: 1px solid #46504d; }
+    .dialog-head h2 { margin: 0; font-size: 22px; font-weight: 500; }
+    .close { padding: 4px 8px; border: 0; background: transparent; color: #b7b9af; font-size: 24px; cursor: pointer; }
+    .close:hover { color: #fff; }
+    #settings { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: clamp(28px, 6vw, 90px); border: 0; background: #080c0ce8; box-shadow: none; overflow: auto; }
+    #settings::backdrop { background: #080c0c99; backdrop-filter: blur(10px); }
+    .settings-content { max-width: 1040px; margin: 0 auto; }
+    #settings .dialog-head h2 { font-size: clamp(28px, 3vw, 40px); font-weight: 700; }
+    .tabs { display: flex; gap: clamp(20px, 4vw, 52px); margin-top: 32px; border-bottom: 1px solid #414c49; }
+    .tab { padding: 0 3px 14px; border: 0; border-bottom: 2px solid transparent; background: none; color: #aab4af; cursor: pointer; }
+    .tab[aria-selected="true"] { color: #f1f5f4; border-bottom-color: #9cc7bf; }
+    .tab-panel { padding: 30px 0 42px; }
+    .settings-group { margin: 0 0 24px; }
+    .settings-group h3 { margin: 0 0 12px; color: #95b5ac; font-size: 14px; font-weight: 600; }
+    .setting-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(130px, 220px); align-items: center; gap: 20px; min-height: 52px; padding: 8px 12px; border-bottom: 1px solid #303a37; }
+    .setting-row:hover, .setting-row:focus-within { background: #9cc7bf1c; }
+    .setting-row label, .setting-row .setting-name { font-size: 15px; }
+    .setting-row select { width: 100%; padding: 7px 10px; border: 1px solid #596a64; border-radius: 0; background: #141c19; color: #edf2ef; font: inherit; }
+    .setting-range { display: flex; align-items: center; gap: 12px; }
+    .setting-range input { width: 100%; accent-color: #9cc7bf; }
+    .setting-range output { min-width: 32px; color: #cbd5d0; text-align: right; font-size: 14px; }
+    .setting-value { color: #b7c4bf; text-align: right; font-size: 14px; }
+    #settings .dialog-actions { justify-content: space-between; }
+    .dialog-message { margin: 30px 0; font-size: 16px; line-height: 1.6; }
+    .field-label { display: block; margin: 28px 0 10px; color: #c8d2cd; font-size: 14px; }
+    .field { width: 100%; padding: 12px 14px; border: 1px solid #697a72; border-radius: 0; background: #111714; color: #f2f5f3; font: inherit; }
+    .field:focus-visible { outline: 1px solid #c5ddda; outline-offset: 2px; }
+    .form-actions { margin-top: 28px; }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 12px; }
+    .dialog-actions button { min-width: 92px; padding: 10px 18px; border: 1px solid #777c6f; background: transparent; color: #eeeae0; cursor: pointer; }
+    .dialog-actions button:hover:not(:disabled) { border-color: #9cb8b5; }
+    .dialog-actions button:disabled { color: #777c70; border-color: #4c514a; cursor: default; }
+    /* Shared accents echo the menu's leading marker and cut corner. */
+    :is(.browser-title, #settings .dialog-head h2) { display: flex; align-items: center; gap: 12px; }
+    :is(.browser-title, #settings .dialog-head h2)::before { content: ""; flex: none; width: 7px; height: 7px; background: #9cc7bf; }
+    .browser-title { padding-bottom: 14px; border-bottom: 1px solid #475b54; }
+    .room-header { border-bottom-color: #303a37; }
+    :is(.room-row, .setting-row) { position: relative; padding-left: 22px; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%); }
+    :is(.room-row, .setting-row)::before { content: ""; position: absolute; left: 8px; top: 50%; width: 6px; height: 6px; background: #9cc7bf; transform: translateY(-50%); opacity: 0; }
+    :is(.room-row, .setting-row):is(:hover, :focus-within) { background: #9cc7bf1c; }
+    :is(.room-row, .setting-row):is(:hover, :focus-within)::before { opacity: 1; }
+    .tabs { gap: 3px; }
+    .tab { position: relative; min-width: 95px; padding: 12px 20px 12px 25px; border-bottom: 2px solid transparent; text-align: left; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%); }
+    .tab::before { content: ""; position: absolute; left: 9px; top: 50%; width: 6px; height: 6px; background: #9cc7bf; transform: translateY(-50%); opacity: 0; }
+    .tab:hover { background: #9cc7bf1c; color: #f1f5f4; }
+    .tab[aria-selected="true"] { background: #9cc7bf24; border-bottom-color: #9cc7bf; }
+    .tab[aria-selected="true"]::before { opacity: 1; }
+    .settings-group h3 { display: flex; align-items: center; gap: 12px; }
+    .settings-group h3::after { content: ""; flex: 1; height: 1px; background: #33433d; }
+    :is(.join-button, .dialog-actions button) { border: 0; background: #52665e55; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%); }
+    :is(.join-button, .dialog-actions button):hover:not(:disabled) { background: #9cc7bf; color: #111616; }
+    :is(.field, .setting-row select) { border: 0; border-bottom: 1px solid #6a8277; background: #1a2722; }
+    /* Keep the interface quiet at rest; concentrate color on the active row. */
+    .settings-content { max-width: 900px; }
+    #settings .dialog-head { padding-bottom: 18px; border-bottom: 1px solid #465b53; }
+    #settings .dialog-head h2 { font-size: clamp(28px, 2.5vw, 36px); letter-spacing: -.035em; }
+    .browser-title { font-size: 23px; letter-spacing: -.035em; }
+    .tabs { margin-top: 28px; border-color: #36443e; }
+    .tab { min-width: 108px; color: #97a49e; }
+    .tab[aria-selected="true"] { background: #90b9ad20; color: #e5f0eb; }
+    .tab-panel { padding-top: 36px; }
+    .settings-group { margin-bottom: 32px; }
+    .settings-group h3 { margin-bottom: 9px; color: #91aa9f; letter-spacing: .02em; }
+    :is(.room-row, .setting-row) { border-bottom-color: #26312c; }
+    :is(.room-row, .setting-row):is(:hover, :focus-within) { background: linear-gradient(90deg, #9cc7bf29, #9cc7bf0a 72%, transparent); box-shadow: inset 2px 0 #9cc7bf; }
+    .setting-row select { appearance: none; padding: 8px 32px 8px 10px; border-bottom-color: #516a5f; background-color: #18241f; background-image: linear-gradient(45deg, transparent 50%, #9cc7bf 50%), linear-gradient(135deg, #9cc7bf 50%, transparent 50%); background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+    .setting-row select:focus-visible { outline: 1px solid #9cc7bf; outline-offset: 2px; }
+    .setting-range input { appearance: none; height: 3px; background: #51665d; }
+    .setting-range input::-webkit-slider-thumb { appearance: none; width: 10px; height: 10px; border-radius: 0; background: #b0d2c7; transform: rotate(45deg); cursor: pointer; }
+    .setting-range input:focus-visible { outline: 1px solid #9cc7bf; outline-offset: 5px; }
+    .dialog-actions button[data-close]:hover, .dialog-actions button[data-public]:hover { background: #d58782; color: #161211; }
+    /* Neutral surfaces let the eventual scene provide the background. */
+    :root { background: #090a0b; }
+    #settings { background: #0a0c0dc2; }
+    #settings::backdrop { background: #08090a99; }
+    .browser-title, #settings .dialog-head, .room-header, .tabs { border-color: #404546; }
+    .settings-group h3 { color: #a7afac; }
+    .settings-group h3::after { background: #323838; }
+    :is(.room-row, .setting-row) { border-bottom-color: #292d2e; }
+    :is(.room-row, .setting-row):is(:hover, :focus-within) { background: linear-gradient(90deg, #ffffff18, #ffffff08 72%, transparent); }
+    .tab:hover, .tab[aria-selected="true"] { background: #ffffff10; }
+    :is(.join-button, .dialog-actions button) { background: #ffffff14; }
+    :is(.field, .setting-row select) { background-color: #202425; border-bottom-color: #6d7774; }
+    .setting-range input { background: #5a6260; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+    .browser-title:not(.visually-hidden) { margin-bottom: 18px; padding: 0; border: 0; color: #d4dad7; font-size: 17px; font-weight: 500; letter-spacing: 0; }
+    .browser-title::before { content: none; }
+    #create-panel .field-label, #private-panel .field-label { margin-top: 0; }
+    @media (max-width: 850px) { #play:not([hidden]) { grid-template-columns: 1fr; gap: 36px; } }
+    @media (max-width: 600px) { .brand { margin-top: 4vh; } main { padding-top: 10vh; } .room-header, .room-row { grid-template-columns: minmax(0, 1fr) 50px 55px; gap: 8px; padding-right: 8px; } .room-header { padding-left: 22px; } .setting-row { grid-template-columns: minmax(0, 1fr) minmax(110px, 45%); gap: 10px; } .tab { min-width: 0; flex: 1; padding-right: 6px; } }
+    @media (prefers-reduced-motion: reduce) { .item, .item::before, :is(#main, #play) .item::after { transition: none; } }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <header class="brand">
+      <h1>Within <span>Us</span></h1>
+    </header>
+    <main>
+      <section class="screen" id="main" aria-label="메인 메뉴">
+        <nav class="menu" aria-label="메인 메뉴">
+          <button class="item primary-item" data-open="play">실험 참가</button>
+          <button class="item sub-item" data-dialog="settings">설정</button>
+          <button class="item sub-item" data-exit>종료</button>
+        </nav>
+      </section>
+      <section class="screen" id="play" aria-labelledby="play-title" hidden>
+        <nav class="menu" aria-label="실험 참가 메뉴">
+          <button class="item primary-item" data-open="main">뒤로</button>
+          <button class="item sub-item" data-panel="create">방 만들기</button>
+          <button class="item sub-item" data-panel="private">비공개 방 참가</button>
+        </nav>
+        <div class="browser-panel" id="public-panel">
+          <h2 class="visually-hidden" id="play-title">공개 방</h2>
+          <div class="room-header"><span>방 이름</span><span>인원</span><span></span></div>
+          <ul class="room-list" id="rooms" aria-label="공개 방 목록" aria-live="polite">
+            <li class="room-row"><span class="room-name">저녁 실험</span><span class="room-count">3 / 6</span><button class="join-button" data-join="저녁 실험" aria-label="저녁 실험 참가">참가</button></li>
+            <li class="room-row"><span class="room-name">첫 참가자 모집</span><span class="room-count">2 / 6</span><button class="join-button" data-join="첫 참가자 모집" aria-label="첫 참가자 모집 참가">참가</button></li>
+            <li class="room-row"><span class="room-name">함께 해요</span><span class="room-count">4 / 6</span><button class="join-button" data-join="함께 해요" aria-label="함께 해요 참가">참가</button></li>
+          </ul>
+          <p id="join-status" role="status" class="room-count"></p>
+        </div>
+        <section class="browser-panel" id="create-panel" aria-labelledby="create-title" hidden>
+          <h2 class="visually-hidden" id="create-title">공개 방 만들기</h2>
+          <form id="create-form">
+            <label class="field-label" for="room-name">방 이름</label>
+            <input class="field" id="room-name" name="room-name" autocomplete="off" required>
+            <div class="dialog-actions form-actions"><button type="button" data-public>취소</button><button type="submit">만들기</button></div>
+          </form>
+        </section>
+        <section class="browser-panel" id="private-panel" aria-labelledby="private-title" hidden>
+          <h2 class="visually-hidden" id="private-title">비공개 방 참가</h2>
+          <label class="field-label" for="room-key">참가 코드</label>
+          <input class="field" id="room-key" name="room-key" autocomplete="off">
+          <div class="dialog-actions form-actions"><button data-public>취소</button><button disabled>참가</button></div>
+        </section>
+        <section class="browser-panel" id="lobby-panel" aria-labelledby="lobby-title" hidden>
+          <h2 class="browser-title" id="lobby-title">방 로비</h2>
+          <div class="room-header"><span>방 이름</span><span>인원</span><span></span></div>
+          <div class="room-row"><span class="room-name" id="lobby-room-name"></span><span class="room-count">1 / 6</span><span></span></div>
+          <p class="room-count">나 (방장)</p>
+        </section>
+      </section>
+    </main>
+  </div>
+  <dialog id="settings" aria-labelledby="settings-title">
+    <div class="settings-content">
+    <header class="dialog-head"><h2 id="settings-title">설정</h2><button class="close" data-close aria-label="설정 닫기">×</button></header>
+    <div class="tabs" role="tablist" aria-label="설정 분류">
+      <button class="tab" id="tab-display" role="tab" aria-selected="true" aria-controls="panel-display">화면</button>
+      <button class="tab" id="tab-audio" role="tab" aria-selected="false" aria-controls="panel-audio" tabindex="-1">소리</button>
+      <button class="tab" id="tab-controls" role="tab" aria-selected="false" aria-controls="panel-controls" tabindex="-1">조작</button>
+      <button class="tab" id="tab-game" role="tab" aria-selected="false" aria-controls="panel-game" tabindex="-1">게임</button>
+    </div>
+    <form id="settings-form">
+      <section class="tab-panel" id="panel-display" role="tabpanel" aria-labelledby="tab-display">
+        <div class="settings-group"><h3>디스플레이</h3>
+          <div class="setting-row"><label for="display-mode">화면 모드</label><select id="display-mode"><option>전체 화면</option><option>테두리 없는 창</option><option>창 모드</option></select></div>
+          <div class="setting-row"><label for="resolution">해상도</label><select id="resolution"><option>1920 × 1080</option><option>2560 × 1440</option><option>3840 × 2160</option></select></div>
+          <div class="setting-row"><label for="frame-limit">프레임 제한</label><select id="frame-limit"><option>제한 없음</option><option>60</option><option>120</option><option>144</option></select></div>
+          <div class="setting-row"><label for="vsync">수직 동기화</label><select id="vsync"><option>끔</option><option>켬</option></select></div>
+          <div class="setting-row"><label for="brightness">밝기</label><div class="setting-range"><input id="brightness" type="range" min="0" max="100" value="50"><output for="brightness">50</output></div></div>
+        </div>
+        <div class="settings-group"><h3>그래픽</h3>
+          <div class="setting-row"><label for="quality">그래픽 품질</label><select id="quality"><option>높음</option><option>매우 높음</option><option>보통</option><option>낮음</option></select></div>
+          <div class="setting-row"><label for="motion-blur">모션 블러</label><select id="motion-blur"><option>끔</option><option>켬</option></select></div>
+        </div>
+      </section>
+      <section class="tab-panel" id="panel-audio" role="tabpanel" aria-labelledby="tab-audio" hidden>
+        <div class="settings-group"><h3>음량</h3>
+          <div class="setting-row"><label for="master-volume">전체 음량</label><div class="setting-range"><input id="master-volume" type="range" min="0" max="100" value="100"><output for="master-volume">100</output></div></div>
+          <div class="setting-row"><label for="music-volume">배경 음악</label><div class="setting-range"><input id="music-volume" type="range" min="0" max="100" value="80"><output for="music-volume">80</output></div></div>
+          <div class="setting-row"><label for="effects-volume">효과음</label><div class="setting-range"><input id="effects-volume" type="range" min="0" max="100" value="100"><output for="effects-volume">100</output></div></div>
+          <div class="setting-row"><label for="voice-volume">음성 채팅</label><div class="setting-range"><input id="voice-volume" type="range" min="0" max="100" value="100"><output for="voice-volume">100</output></div></div>
+        </div>
+      </section>
+      <section class="tab-panel" id="panel-controls" role="tabpanel" aria-labelledby="tab-controls" hidden>
+        <div class="settings-group"><h3>마우스</h3>
+          <div class="setting-row"><label for="mouse-sensitivity">마우스 감도</label><div class="setting-range"><input id="mouse-sensitivity" type="range" min="0" max="100" value="50"><output for="mouse-sensitivity">50</output></div></div>
+          <div class="setting-row"><label for="aim-sensitivity">조준 감도</label><div class="setting-range"><input id="aim-sensitivity" type="range" min="0" max="100" value="50"><output for="aim-sensitivity">50</output></div></div>
+        </div>
+        <div class="settings-group"><h3>기본 조작</h3><div class="setting-row"><span class="setting-name">이동</span><span class="setting-value">W / A / S / D</span></div><div class="setting-row"><span class="setting-name">점프</span><span class="setting-value">Space</span></div><div class="setting-row"><span class="setting-name">앉기</span><span class="setting-value">Ctrl</span></div></div>
+      </section>
+      <section class="tab-panel" id="panel-game" role="tabpanel" aria-labelledby="tab-game" hidden>
+        <div class="settings-group"><h3>게임</h3>
+          <div class="setting-row"><label for="subtitles">자막</label><select id="subtitles"><option>켬</option><option>끔</option></select></div>
+          <div class="setting-row"><label for="language">언어</label><select id="language"><option>한국어</option><option>English</option></select></div>
+          <div class="setting-row"><label for="crouch-mode">앉기 방식</label><select id="crouch-mode"><option>누르고 있기</option><option>눌러서 전환</option></select></div>
+          <div class="setting-row"><label for="aim-mode">조준 방식</label><select id="aim-mode"><option>누르고 있기</option><option>눌러서 전환</option></select></div>
+        </div>
+      </section>
+      <div class="dialog-actions"><button type="reset">기본값 복원</button><button type="button" data-close>뒤로</button></div>
+    </form>
+    </div>
+  </dialog>
+  <p id="exited" role="status" hidden style="margin: 32px; color: #aab8b3;">게임 종료</p>
+  <script>
+    const screens = document.querySelectorAll('.screen');
+    let previousButton = null;
+
+    document.querySelector('[data-exit]').addEventListener('click', () => {
+      document.querySelector('.frame').hidden = true;
+      document.getElementById('exited').hidden = false;
+      window.close();
+    });
+
+    function showPlayPanel(id) {
+      document.querySelectorAll('#play .browser-panel').forEach(panel => {
+        panel.hidden = panel.id !== `${id}-panel`;
+      });
+    }
+
+    function openScreen(id, source) {
+      if (id !== 'main') previousButton = source;
+      screens.forEach(screen => { screen.hidden = screen.id !== id; });
+      const target = document.getElementById(id);
+      const focusTarget = id === 'main' && previousButton ? previousButton : target.querySelector('button:not(:disabled)');
+      focusTarget?.focus({ preventScroll: true });
+    }
+
+    document.querySelectorAll('[data-open]').forEach(button => {
+      button.addEventListener('click', () => {
+        if (button.dataset.open === 'main' && document.getElementById('public-panel').hidden) {
+          showPlayPanel('public');
+        } else {
+          if (button.dataset.open === 'play') showPlayPanel('public');
+          openScreen(button.dataset.open, button);
+        }
+      });
+    });
+    document.querySelectorAll('[data-panel]').forEach(button => {
+      button.addEventListener('click', () => showPlayPanel(button.dataset.panel));
+    });
+    document.querySelectorAll('[data-public]').forEach(button => {
+      button.addEventListener('click', () => showPlayPanel('public'));
+    });
+    document.querySelectorAll('[data-join]').forEach(button => {
+      button.addEventListener('click', () => {
+        document.getElementById('join-status').textContent = `${button.dataset.join} 참가 (목업)`;
+      });
+    });
+    document.addEventListener('click', event => {
+      const button = event.target.closest('[data-dialog]');
+      if (!button) return;
+      document.getElementById(button.dataset.dialog).showModal();
+    });
+    document.querySelectorAll('dialog [data-close]').forEach(button => {
+      button.addEventListener('click', () => button.closest('dialog').close());
+    });
+    document.getElementById('create-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const input = document.getElementById('room-name');
+      const name = input.value.trim();
+      if (!name) { input.focus(); return; }
+      document.getElementById('lobby-room-name').textContent = name;
+      showPlayPanel('lobby');
+      event.target.reset();
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !document.querySelector('dialog[open]') && document.getElementById('main').hidden) {
+        if (document.getElementById('public-panel').hidden) showPlayPanel('public');
+        else openScreen('main');
+      }
+    });
+    const tabs = [...document.querySelectorAll('.tab')];
+    function selectTab(tab) {
+      tabs.forEach(item => {
+        item.setAttribute('aria-selected', String(item === tab));
+        item.tabIndex = item === tab ? 0 : -1;
+      });
+      document.querySelectorAll('#settings [role="tabpanel"]').forEach(panel => {
+        panel.hidden = panel.id !== tab.getAttribute('aria-controls');
+      });
+    }
+    tabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => selectTab(tab));
+      tab.addEventListener('keydown', event => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        const next = tabs[(index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+        selectTab(next);
+        next.focus();
+      });
+    });
+    const settingsForm = document.getElementById('settings-form');
+    function updateRangeOutputs() {
+      settingsForm.querySelectorAll('input[type="range"]').forEach(input => {
+        settingsForm.querySelector(`output[for="${input.id}"]`).value = input.value;
+      });
+    }
+    settingsForm.addEventListener('input', updateRangeOutputs);
+    settingsForm.addEventListener('reset', () => requestAnimationFrame(updateRangeOutputs));
+  </script>
+</body>
+</html>

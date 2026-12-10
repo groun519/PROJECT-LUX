@@ -442,3 +442,8 @@ Phase 00~01에서 우선 검증할 조합:
 6. Realistic Starter VFX Pack Vol 2 - 피격/혈흔 후보
 
 이 조합이 통과하면 첫 번째 FPS Milestone에서 별도의 임시 총/캐릭터/맵으로 교체하는 과정 없이 후속 Phase로 이어간다.
+
+# UI fonts
+
+- **Pretendard** (upstream commit `7aeb0698819be2b4097dae8ec8fe6a795e5cf3ae`): Regular, SemiBold, Bold and ExtraBold for the main menu and settings. License: SIL Open Font License 1.1; see `Docs/ThirdParty/Pretendard-LICENSE.txt`.
+- Source fonts are local under `SourceArt/Fonts/Pretendard/`; project font assets under `/Game/LUX/UI/Fonts/` embed the font data for distribution. Skeleton: not applicable.

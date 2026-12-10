@@ -10,7 +10,8 @@ public class PROJECT_LUX : ModuleRules
 		{
 			"Core",
 			"CoreUObject",
-			"Engine"
+			"Engine",
+			"UMG"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new[]
@@ -18,6 +19,7 @@ public class PROJECT_LUX : ModuleRules
 			"EnhancedInput",
 			"InputCore",
 			"Niagara",
+			"SlateCore",
 			"OnlineBase",
 			"OnlineSubsystem",
 			"OnlineSubsystemUtils"
