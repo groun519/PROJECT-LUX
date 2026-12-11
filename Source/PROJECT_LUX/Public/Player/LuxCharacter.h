@@ -91,7 +91,7 @@ public:
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "State")
 	bool Die();
-	bool DieFromHit(const FHitResult& Hit, float ImpulseStrength, AController* Killer = nullptr);
+	bool DieFromHit(const FHitResult& Hit, float ImpulseStrength, AController* Killer = nullptr, bool bPlayHitEffect = true);
 	FLuxCharacterDied OnDied;
 	void CancelHeldActions();
 

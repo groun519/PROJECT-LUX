@@ -5,6 +5,7 @@
 #include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
+#include "GameFramework/DamageType.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Net/UnrealNetwork.h"
@@ -672,6 +673,11 @@ bool ALuxRevolver::ResolveServerFire(bool& bOutDryFire)
 		if (HitCharacter)
 		{
 			HitCharacter->DieFromHit(HitResult, RagdollImpulseStrength, EquippedCharacter->GetController());
+		}
+		else if (AActor* HitActor = HitResult.GetActor())
+		{
+			UGameplayStatics::ApplyPointDamage(HitActor, 1.0f, (HitResult.TraceEnd - HitResult.TraceStart).GetSafeNormal(),
+				HitResult, EquippedCharacter->GetController(), this, UDamageType::StaticClass());
 		}
 	}
 	else if (RoundType == ELuxRevolverRoundType::Blank)

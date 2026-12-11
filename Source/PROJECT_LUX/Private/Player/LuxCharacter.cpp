@@ -249,13 +249,13 @@ bool ALuxCharacter::Die()
 	return DieFromHit(FHitResult(), 0.0f);
 }
 
-bool ALuxCharacter::DieFromHit(const FHitResult& Hit, float ImpulseStrength, AController* Killer)
+bool ALuxCharacter::DieFromHit(const FHitResult& Hit, float ImpulseStrength, AController* Killer, bool bPlayHitEffect)
 {
 	if (!HasAuthority() || !CanBeDamaged() || DeathState.bIsDead)
 	{
 		return false;
 	}
-	if (Hit.bBlockingHit)
+	if (bPlayHitEffect && Hit.bBlockingHit)
 	{
 		MulticastPlayHitEffect(Hit.ImpactPoint, (Hit.TraceEnd - Hit.TraceStart).GetSafeNormal());
 	}
