@@ -348,6 +348,11 @@ Phase 01 사용 목적:
 - 벽/금속 Impact 후보
 - 향후 환경 Steam / Spark 재활용 가능성 확인
 
+현재 적용:
+
+- UE 5.9 실탄 피격 효과로 `/Game/LUX/VFX/P_Lux_BloodHit_Directed` 변형을 사용한다. Skeleton 의존성은 없다.
+- 원본 팩은 `/Game/Realistic_Starter_VFX_Pack_Vol2/`에 로컬로 설치하며 Git에서 제외한다. 변형 에셋은 원본 팩의 리소스를 참조한다.
+
 채택 기준:
 
 - UE 5.8에서 문제 없고 기술 방식이 유지 가능한 경우 필요한 Effect만 사용
