@@ -1,8 +1,14 @@
 #include "UI/LuxMainMenuWidget.h"
 
 #include "Components/Button.h"
+#include "Components/EditableTextBox.h"
+#include "Components/TextBlock.h"
 #include "Components/WidgetSwitcher.h"
+#include "Engine/World.h"
+#include "Framework/LuxSessionSubsystem.h"
+#include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "OnlineSubsystemNames.h"
 #include "UI/LuxSettingsWidget.h"
 
 void ULuxMainMenuWidget::NativeOnInitialized()
@@ -16,6 +22,38 @@ void ULuxMainMenuWidget::NativeOnInitialized()
 	BackButton->OnClicked.AddDynamic(this, &ThisClass::GoBack);
 	SettingsButton->OnClicked.AddDynamic(this, &ThisClass::OpenSettings);
 	ExitButton->OnClicked.AddDynamic(this, &ThisClass::ExitGame);
+	RoomNameInput->OnTextChanged.AddDynamic(this, &ThisClass::OnRoomNameChanged);
+	ConfirmCreateButton->OnClicked.AddDynamic(this, &ThisClass::HostRoom);
+	LeaveLobbyButton->OnClicked.AddDynamic(this, &ThisClass::LeaveRoom);
+}
+
+void ULuxMainMenuWidget::NativeConstruct()
+{
+	Super::NativeConstruct();
+	SessionSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<ULuxSessionSubsystem>() : nullptr;
+	if (SessionSubsystem)
+	{
+		SessionSubsystem->OnCreateSessionComplete.AddUniqueDynamic(this, &ThisClass::OnHostComplete);
+		SessionSubsystem->OnDestroySessionComplete.AddUniqueDynamic(this, &ThisClass::OnLeaveComplete);
+		SessionSubsystem->OnLoginComplete.AddUniqueDynamic(this, &ThisClass::OnLoginComplete);
+		if (SessionSubsystem->HasActiveSession())
+		{
+			ShowLobby();
+		}
+	}
+	OnRoomNameChanged(RoomNameInput->GetText());
+}
+
+void ULuxMainMenuWidget::NativeDestruct()
+{
+	if (SessionSubsystem)
+	{
+		SessionSubsystem->OnCreateSessionComplete.RemoveDynamic(this, &ThisClass::OnHostComplete);
+		SessionSubsystem->OnDestroySessionComplete.RemoveDynamic(this, &ThisClass::OnLeaveComplete);
+		SessionSubsystem->OnLoginComplete.RemoveDynamic(this, &ThisClass::OnLoginComplete);
+	}
+	SessionSubsystem = nullptr;
+	Super::NativeDestruct();
 }
 
 void ULuxMainMenuWidget::OpenRooms()
@@ -44,4 +82,115 @@ void ULuxMainMenuWidget::OpenSettings() { Settings->SetVisibility(ESlateVisibili
 void ULuxMainMenuWidget::ExitGame()
 {
 	UKismetSystemLibrary::QuitGame(this, GetOwningPlayer(), EQuitPreference::Quit, false);
+}
+
+void ULuxMainMenuWidget::OnRoomNameChanged(const FText& Text)
+{
+	ConfirmCreateButton->SetIsEnabled(!Text.ToString().TrimStartAndEnd().IsEmpty());
+}
+
+void ULuxMainMenuWidget::HostRoom()
+{
+	const FString RoomName = RoomNameInput->GetText().ToString().TrimStartAndEnd();
+	if (RoomName.IsEmpty())
+	{
+		return;
+	}
+	if (!SessionSubsystem || !GetWorld())
+	{
+		HostStatusText->SetText(NSLOCTEXT("LuxMenu", "HostUnavailable", "\ubc29\uc744 \ub9cc\ub4e4 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4."));
+		return;
+	}
+
+	ConfirmCreateButton->SetIsEnabled(false);
+	RoomNameInput->SetIsEnabled(false);
+	CancelCreateButton->SetIsEnabled(false);
+	MenuNavigation->SetIsEnabled(false);
+	if (SessionSubsystem->GetOnlineSubsystemName() == EOS_SUBSYSTEM && !SessionSubsystem->IsLoggedIn())
+	{
+		bHostingAfterLogin = true;
+		HostStatusText->SetText(NSLOCTEXT("LuxMenu", "SigningIn", "\ub85c\uadf8\uc778 \uc911..."));
+		if (!SessionSubsystem->IsOperationInProgress() && !SessionSubsystem->LoginEOS() && bHostingAfterLogin)
+		{
+			OnLoginComplete(false);
+		}
+		return;
+	}
+	HostStatusText->SetText(NSLOCTEXT("LuxMenu", "CreatingRoom", "\ubc29 \uc0dd\uc131 \uc911..."));
+	const FName ListenMap(*UWorld::RemovePIEPrefix(GetWorld()->GetOutermost()->GetName()));
+	const bool bIsLAN = SessionSubsystem->GetOnlineSubsystemName() == NULL_SUBSYSTEM;
+	if (!SessionSubsystem->CreateSession(6, bIsLAN, RoomName, ListenMap))
+	{
+		OnHostComplete(false, NAME_None);
+	}
+}
+
+void ULuxMainMenuWidget::OnLoginComplete(bool bWasSuccessful)
+{
+	if (!bHostingAfterLogin)
+	{
+		return;
+	}
+	bHostingAfterLogin = false;
+	if (bWasSuccessful)
+	{
+		HostRoom();
+	}
+	else
+	{
+		OnHostComplete(false, NAME_None);
+		HostStatusText->SetText(NSLOCTEXT("LuxMenu", "LoginFailed", "\ub85c\uadf8\uc778\ud558\uc9c0 \ubabb\ud588\uc2b5\ub2c8\ub2e4."));
+	}
+}
+
+void ULuxMainMenuWidget::OnHostComplete(bool bWasSuccessful, FName SessionName)
+{
+	if (!bWasSuccessful)
+	{
+		MenuNavigation->SetIsEnabled(true);
+		CancelCreateButton->SetIsEnabled(true);
+		RoomNameInput->SetIsEnabled(true);
+		OnRoomNameChanged(RoomNameInput->GetText());
+		HostStatusText->SetText(NSLOCTEXT("LuxMenu", "HostFailed", "\ubc29\uc744 \ub9cc\ub4e4\uc9c0 \ubabb\ud588\uc2b5\ub2c8\ub2e4."));
+	}
+}
+
+void ULuxMainMenuWidget::ShowLobby()
+{
+	MenuNavigation->SetVisibility(ESlateVisibility::Collapsed);
+	RoomPages->SetVisibility(ESlateVisibility::Visible);
+	RoomPages->SetActiveWidgetIndex(3);
+	LobbyRoomName->SetText(FText::FromString(SessionSubsystem->GetActiveRoomName()));
+}
+
+void ULuxMainMenuWidget::LeaveRoom()
+{
+	if (!SessionSubsystem || !GetWorld())
+	{
+		return;
+	}
+	bLeavingLobby = true;
+	LeaveLobbyButton->SetIsEnabled(false);
+	if (!SessionSubsystem->DestroySession() && bLeavingLobby)
+	{
+		OnLeaveComplete(false, NAME_None);
+	}
+}
+
+void ULuxMainMenuWidget::OnLeaveComplete(bool bWasSuccessful, FName SessionName)
+{
+	if (!bLeavingLobby)
+	{
+		return;
+	}
+	bLeavingLobby = false;
+	if (bWasSuccessful)
+	{
+		UGameplayStatics::OpenLevel(this, FName(*UWorld::RemovePIEPrefix(GetWorld()->GetOutermost()->GetName())));
+	}
+	else
+	{
+		LeaveLobbyButton->SetIsEnabled(true);
+		LobbyStatusText->SetText(NSLOCTEXT("LuxMenu", "LeaveFailed", "\ubc29\uc5d0\uc11c \ub098\uac00\uc9c0 \ubabb\ud588\uc2b5\ub2c8\ub2e4."));
+	}
 }

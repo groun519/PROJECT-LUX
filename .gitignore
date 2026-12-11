@@ -77,6 +77,13 @@ Plugins/**/Intermediate/*
 # Cache files for the editor to use
 DerivedDataCache/*
 
+# STOVE PC SDK is installed locally from the official developer portal.
+/ThirdParty/StovePCSDK/
+
+# Local online-service configuration for packaged test builds.
+/Config/Windows/WindowsEngine.ini
+/Config/Windows/WindowsGame.ini
+
 # Marketplace/Fab assets installed locally (do not redistribute)
 /Content/AnimStarterPack/
 /Content/BigStarStation/

@@ -5,7 +5,10 @@
 #include "LuxMainMenuWidget.generated.h"
 
 class UButton;
+class UEditableTextBox;
+class ULuxSessionSubsystem;
 class ULuxSettingsWidget;
+class UTextBlock;
 class UWidgetSwitcher;
 
 UCLASS(Abstract)
@@ -15,6 +18,8 @@ class PROJECT_LUX_API ULuxMainMenuWidget : public UUserWidget
 
 protected:
 	virtual void NativeOnInitialized() override;
+	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 
 private:
 	UFUNCTION() void OpenRooms();
@@ -23,6 +28,13 @@ private:
 	UFUNCTION() void GoBack();
 	UFUNCTION() void OpenSettings();
 	UFUNCTION() void ExitGame();
+	UFUNCTION() void OnRoomNameChanged(const FText& Text);
+	UFUNCTION() void HostRoom();
+	UFUNCTION() void LeaveRoom();
+	UFUNCTION() void OnHostComplete(bool bWasSuccessful, FName SessionName);
+	UFUNCTION() void OnLoginComplete(bool bWasSuccessful);
+	UFUNCTION() void OnLeaveComplete(bool bWasSuccessful, FName SessionName);
+	void ShowLobby();
 
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UWidgetSwitcher> MenuNavigation;
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UWidgetSwitcher> RoomPages;
@@ -35,4 +47,14 @@ private:
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UButton> BackButton;
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UButton> SettingsButton;
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UButton> ExitButton;
+	UPROPERTY(meta = (BindWidget)) TObjectPtr<UEditableTextBox> RoomNameInput;
+	UPROPERTY(meta = (BindWidget)) TObjectPtr<UButton> ConfirmCreateButton;
+	UPROPERTY(meta = (BindWidget)) TObjectPtr<UTextBlock> HostStatusText;
+	UPROPERTY(meta = (BindWidget)) TObjectPtr<UTextBlock> LobbyRoomName;
+	UPROPERTY(meta = (BindWidget)) TObjectPtr<UTextBlock> LobbyStatusText;
+	UPROPERTY(meta = (BindWidget)) TObjectPtr<UButton> LeaveLobbyButton;
+
+	UPROPERTY(Transient) TObjectPtr<ULuxSessionSubsystem> SessionSubsystem;
+	bool bLeavingLobby = false;
+	bool bHostingAfterLogin = false;
 };

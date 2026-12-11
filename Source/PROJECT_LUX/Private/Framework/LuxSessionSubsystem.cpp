@@ -1,17 +1,21 @@
 #include "Framework/LuxSessionSubsystem.h"
 
 #include "Engine/GameInstance.h"
+#include "Framework/LuxStoveSubsystem.h"
 #include "GameFramework/PlayerController.h"
+#include "Interfaces/OnlineIdentityInterface.h"
 #include "Interfaces/OnlineSessionInterface.h"
 #include "Misc/Guid.h"
 #include "Online/OnlineSessionNames.h"
 #include "OnlineSessionSettings.h"
 #include "OnlineSubsystem.h"
 #include "OnlineSubsystemUtils.h"
+#include "OnlineSubsystemNames.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogLuxSession, Log, All);
 
 const FName GLuxSessionMarker(TEXT("LUX_SESSION"));
+const FName GLuxRoomName(TEXT("LUX_ROOM_NAME"));
 
 enum class ELuxPendingSessionAction : uint8
 {
@@ -23,15 +27,22 @@ enum class ELuxPendingSessionAction : uint8
 struct FLuxSessionSubsystemState
 {
 	IOnlineSessionPtr SessionInterface;
+	IOnlineIdentityPtr IdentityInterface;
 	TSharedPtr<FOnlineSessionSearch> SessionSearch;
 	TArray<int32> RawSearchResultIndices;
 	FDelegateHandle CreateSessionCompleteHandle;
+	FDelegateHandle LoginCompleteHandle;
+	FDelegateHandle AuthAboutToExpireHandle;
 	FDelegateHandle FindSessionsCompleteHandle;
 	FDelegateHandle JoinSessionCompleteHandle;
 	FDelegateHandle DestroySessionCompleteHandle;
 	ELuxPendingSessionAction PendingAction = ELuxPendingSessionAction::None;
 	int32 PendingMaxPlayers = 6;
 	bool bPendingIsLAN = true;
+	FString PendingRoomName;
+	FName PendingListenMap = NAME_None;
+	FString ActiveRoomName;
+	FName ListenMap = NAME_None;
 	int32 PendingSearchResultIndex = INDEX_NONE;
 	bool bOperationInProgress = false;
 };
@@ -39,6 +50,7 @@ struct FLuxSessionSubsystemState
 void ULuxSessionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	Collection.InitializeDependency<ULuxStoveSubsystem>();
 	State = MakeShared<FLuxSessionSubsystemState>();
 
 	IOnlineSubsystem* OnlineSubsystem = Online::GetSubsystem(GetWorld());
@@ -50,6 +62,12 @@ void ULuxSessionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
 	OnlineSubsystemName = OnlineSubsystem->GetSubsystemName();
 	State->SessionInterface = OnlineSubsystem->GetSessionInterface();
+	State->IdentityInterface = OnlineSubsystem->GetIdentityInterface();
+	if (OnlineSubsystemName == EOS_SUBSYSTEM && State->IdentityInterface.IsValid())
+	{
+		State->AuthAboutToExpireHandle = State->IdentityInterface->AddOnAuthAboutToExpireDelegate_Handle(
+			FOnAuthAboutToExpireDelegate::CreateUObject(this, &ThisClass::RefreshEOSLogin));
+	}
 	if (!State->SessionInterface.IsValid())
 	{
 		UE_LOG(LogLuxSession, Error, TEXT("Online Subsystem [%s] has no Session Interface."), *OnlineSubsystemName.ToString());
@@ -57,13 +75,17 @@ void ULuxSessionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	}
 
 	UE_LOG(LogLuxSession, Display, TEXT("Initialized with Online Subsystem [%s]."), *OnlineSubsystemName.ToString());
+	if (OnlineSubsystemName == EOS_SUBSYSTEM && !GIsEditor)
+	{
+		LoginEOS();
+	}
 }
 
 void ULuxSessionSubsystem::Deinitialize()
 {
+	ClearOnlineDelegates();
 	if (State && State->SessionInterface.IsValid())
 	{
-		ClearOnlineDelegates();
 		if (!ActiveSessionName.IsNone() && State->SessionInterface->GetNamedSession(ActiveSessionName))
 		{
 			State->SessionInterface->DestroySession(ActiveSessionName);
@@ -77,7 +99,81 @@ void ULuxSessionSubsystem::Deinitialize()
 	Super::Deinitialize();
 }
 
-bool ULuxSessionSubsystem::CreateSession(int32 MaxPlayers, bool bIsLAN)
+bool ULuxSessionSubsystem::IsLoggedIn() const
+{
+	return State && State->IdentityInterface.IsValid()
+		&& State->IdentityInterface->GetLoginStatus(0) == ELoginStatus::LoggedIn;
+}
+
+bool ULuxSessionSubsystem::LoginEOS()
+{
+	if (!State || OnlineSubsystemName != EOS_SUBSYSTEM || !State->IdentityInterface.IsValid() || State->bOperationInProgress)
+	{
+		return false;
+	}
+
+	State->bOperationInProgress = true;
+	ULuxStoveSubsystem* Stove = GetGameInstance()->GetSubsystem<ULuxStoveSubsystem>();
+	if (!Stove || !Stove->Start(FLuxStoveStartComplete::CreateUObject(this, &ThisClass::HandleStoveStarted)))
+	{
+		State->bOperationInProgress = false;
+		return false;
+	}
+	return true;
+}
+
+void ULuxSessionSubsystem::HandleStoveStarted(bool bSucceeded)
+{
+	FString Token;
+	ULuxStoveSubsystem* Stove = GetGameInstance()->GetSubsystem<ULuxStoveSubsystem>();
+	if (!bSucceeded || !Stove || !Stove->GetAccessToken(Token))
+	{
+		State->bOperationInProgress = false;
+		OnLoginComplete.Broadcast(false);
+		return;
+	}
+	TWeakObjectPtr<ULuxSessionSubsystem> WeakThis(this);
+	State->LoginCompleteHandle = State->IdentityInterface->AddOnLoginCompleteDelegate_Handle(0,
+		FOnLoginCompleteDelegate::CreateLambda([WeakThis](int32 LocalUserNum, bool bWasSuccessful, const FUniqueNetId&, const FString& Error)
+		{
+			if (ULuxSessionSubsystem* Self = WeakThis.Get())
+			{
+				Self->State->IdentityInterface->ClearOnLoginCompleteDelegate_Handle(LocalUserNum, Self->State->LoginCompleteHandle);
+				Self->State->LoginCompleteHandle.Reset();
+				Self->State->bOperationInProgress = false;
+				if (!bWasSuccessful)
+				{
+					UE_LOG(LogLuxSession, Warning, TEXT("EOS login failed: %s"), *Error);
+				}
+				else
+				{
+					UE_LOG(LogLuxSession, Display, TEXT("EOS login succeeded."));
+				}
+				Self->OnLoginComplete.Broadcast(bWasSuccessful);
+			}
+		}));
+
+	if (State->IdentityInterface->Login(0, FOnlineAccountCredentials(TEXT("externalauth:OpenIdAccessToken"), TEXT(""), Token)))
+	{
+		return;
+	}
+	State->IdentityInterface->ClearOnLoginCompleteDelegate_Handle(0, State->LoginCompleteHandle);
+	State->LoginCompleteHandle.Reset();
+	State->bOperationInProgress = false;
+	OnLoginComplete.Broadcast(false);
+}
+
+void ULuxSessionSubsystem::RefreshEOSLogin(int32 LocalUserNum)
+{
+	FString Token;
+	ULuxStoveSubsystem* Stove = GetGameInstance()->GetSubsystem<ULuxStoveSubsystem>();
+	if (State && State->IdentityInterface.IsValid() && Stove && Stove->GetAccessToken(Token))
+	{
+		State->IdentityInterface->Login(LocalUserNum, FOnlineAccountCredentials(TEXT("externalauth:OpenIdAccessToken"), TEXT(""), Token));
+	}
+}
+
+bool ULuxSessionSubsystem::CreateSession(int32 MaxPlayers, bool bIsLAN, FString RoomName, FName ListenMap)
 {
 	if (!State || !State->SessionInterface.IsValid() || State->bOperationInProgress)
 	{
@@ -89,20 +185,34 @@ bool ULuxSessionSubsystem::CreateSession(int32 MaxPlayers, bool bIsLAN)
 		UE_LOG(LogLuxSession, Warning, TEXT("CreateSession requires at least two public connections."));
 		return false;
 	}
+	if (ListenMap.IsNone())
+	{
+		ListenMap = FName(*DefaultListenMap.ToSoftObjectPath().GetLongPackageName());
+	}
+	if (ListenMap.IsNone())
+	{
+		UE_LOG(LogLuxSession, Warning, TEXT("CreateSession requires a listen map."));
+		return false;
+	}
+	RoomName.TrimStartAndEndInline();
 	if (!ActiveSessionName.IsNone() && State->SessionInterface->GetNamedSession(ActiveSessionName))
 	{
 		State->PendingAction = ELuxPendingSessionAction::Create;
 		State->PendingMaxPlayers = MaxPlayers;
 		State->bPendingIsLAN = bIsLAN;
+		State->PendingRoomName = MoveTemp(RoomName);
+		State->PendingListenMap = ListenMap;
 		return BeginDestroySession();
 	}
 
-	return BeginCreateSession(MaxPlayers, bIsLAN);
+	return BeginCreateSession(MaxPlayers, bIsLAN, RoomName, ListenMap);
 }
 
-bool ULuxSessionSubsystem::BeginCreateSession(int32 MaxPlayers, bool bIsLAN)
+bool ULuxSessionSubsystem::BeginCreateSession(int32 MaxPlayers, bool bIsLAN, const FString& RoomName, FName ListenMap)
 {
 	ActiveSessionName = MakeRuntimeSessionName();
+	State->ActiveRoomName = RoomName;
+	State->ListenMap = ListenMap;
 
 	FOnlineSessionSettings SessionSettings;
 	SessionSettings.bIsLANMatch = bIsLAN;
@@ -115,7 +225,11 @@ bool ULuxSessionSubsystem::BeginCreateSession(int32 MaxPlayers, bool bIsLAN)
 	SessionSettings.bAllowJoinViaPresenceFriendsOnly = false;
 	SessionSettings.bUseLobbiesIfAvailable = !bIsLAN;
 	SessionSettings.Set(GLuxSessionMarker, true, EOnlineDataAdvertisementType::ViaOnlineServiceAndPing);
-	SessionSettings.Set(SETTING_MAPNAME, DefaultListenMap.ToSoftObjectPath().GetLongPackageName(), EOnlineDataAdvertisementType::ViaOnlineServiceAndPing);
+	SessionSettings.Set(SETTING_MAPNAME, ListenMap.ToString(), EOnlineDataAdvertisementType::ViaOnlineServiceAndPing);
+	if (!RoomName.IsEmpty())
+	{
+		SessionSettings.Set(GLuxRoomName, RoomName, EOnlineDataAdvertisementType::ViaOnlineServiceAndPing);
+	}
 
 	TWeakObjectPtr<ULuxSessionSubsystem> WeakThis(this);
 	State->CreateSessionCompleteHandle = State->SessionInterface->AddOnCreateSessionCompleteDelegate_Handle(
@@ -150,6 +264,8 @@ bool ULuxSessionSubsystem::BeginCreateSession(int32 MaxPlayers, bool bIsLAN)
 	State->bOperationInProgress = false;
 	const FName FailedSessionName = ActiveSessionName;
 	ActiveSessionName = NAME_None;
+	State->ActiveRoomName.Reset();
+	State->ListenMap = NAME_None;
 	OnCreateSessionComplete.Broadcast(false, FailedSessionName);
 	return false;
 }
@@ -164,23 +280,25 @@ void ULuxSessionSubsystem::HandleCreateSessionComplete(FName SessionName, bool b
 	{
 		UE_LOG(LogLuxSession, Error, TEXT("CreateSession failed for [%s]."), *SessionName.ToString());
 		ActiveSessionName = NAME_None;
+		State->ActiveRoomName.Reset();
+		State->ListenMap = NAME_None;
 		OnCreateSessionComplete.Broadcast(false, SessionName);
 		return;
 	}
 
 	UE_LOG(LogLuxSession, Display, TEXT("Created session [%s]."), *SessionName.ToString());
-	OnCreateSessionComplete.Broadcast(true, SessionName);
-
 	UWorld* World = GetWorld();
-	if (!World)
+	const FString TravelURL = State->ListenMap.ToString() + TEXT("?listen");
+	if (!World || !World->ServerTravel(TravelURL, true))
 	{
-		UE_LOG(LogLuxSession, Error, TEXT("Created session but no World is available for Listen Travel."));
+		UE_LOG(LogLuxSession, Error, TEXT("Created session but Listen Travel to [%s] failed."), *TravelURL);
+		DestroySession();
+		OnCreateSessionComplete.Broadcast(false, SessionName);
 		return;
 	}
 
-	const FString TravelURL = DefaultListenMap.ToSoftObjectPath().GetLongPackageName() + TEXT("?listen");
 	UE_LOG(LogLuxSession, Display, TEXT("Host Listen Travel to [%s]."), *TravelURL);
-	World->ServerTravel(TravelURL, true);
+	OnCreateSessionComplete.Broadcast(true, SessionName);
 }
 
 bool ULuxSessionSubsystem::FindSessions(int32 MaxSearchResults, bool bIsLAN)
@@ -303,6 +421,8 @@ bool ULuxSessionSubsystem::BeginJoinSession(int32 SearchResultIndex)
 	}
 
 	ActiveSessionName = MakeRuntimeSessionName();
+	State->ActiveRoomName.Reset();
+	State->SessionSearch->SearchResults[RawIndex].Session.SessionSettings.Get(GLuxRoomName, State->ActiveRoomName);
 	TWeakObjectPtr<ULuxSessionSubsystem> WeakThis(this);
 	State->JoinSessionCompleteHandle = State->SessionInterface->AddOnJoinSessionCompleteDelegate_Handle(
 		FOnJoinSessionCompleteDelegate::CreateLambda(
@@ -328,6 +448,7 @@ bool ULuxSessionSubsystem::BeginJoinSession(int32 SearchResultIndex)
 	State->bOperationInProgress = false;
 	const FName FailedSessionName = ActiveSessionName;
 	ActiveSessionName = NAME_None;
+	State->ActiveRoomName.Reset();
 	OnJoinSessionComplete.Broadcast(false, FailedSessionName);
 	return false;
 }
@@ -355,6 +476,7 @@ void ULuxSessionSubsystem::HandleJoinSessionComplete(FName SessionName, bool bWa
 
 	UE_LOG(LogLuxSession, Error, TEXT("JoinSession failed for [%s]."), *SessionName.ToString());
 	ActiveSessionName = NAME_None;
+	State->ActiveRoomName.Reset();
 	OnJoinSessionComplete.Broadcast(false, SessionName);
 }
 
@@ -371,6 +493,8 @@ bool ULuxSessionSubsystem::DestroySession()
 	{
 		const FName PreviousSessionName = ActiveSessionName;
 		ActiveSessionName = NAME_None;
+		State->ActiveRoomName.Reset();
+		State->ListenMap = NAME_None;
 		OnDestroySessionComplete.Broadcast(true, PreviousSessionName);
 		return true;
 	}
@@ -417,13 +541,18 @@ void ULuxSessionSubsystem::HandleDestroySessionComplete(FName SessionName, bool 
 	const ELuxPendingSessionAction PendingAction = State->PendingAction;
 	const int32 PendingMaxPlayers = State->PendingMaxPlayers;
 	const bool bPendingIsLAN = State->bPendingIsLAN;
+	const FString PendingRoomName = MoveTemp(State->PendingRoomName);
+	const FName PendingListenMap = State->PendingListenMap;
 	const int32 PendingSearchResultIndex = State->PendingSearchResultIndex;
 	State->PendingAction = ELuxPendingSessionAction::None;
 	State->PendingSearchResultIndex = INDEX_NONE;
+	State->PendingListenMap = NAME_None;
 
 	if (bWasSuccessful || !State->SessionInterface->GetNamedSession(SessionName))
 	{
 		ActiveSessionName = NAME_None;
+		State->ActiveRoomName.Reset();
+		State->ListenMap = NAME_None;
 		bWasSuccessful = true;
 	}
 
@@ -443,7 +572,7 @@ void ULuxSessionSubsystem::HandleDestroySessionComplete(FName SessionName, bool 
 	}
 	if (PendingAction == ELuxPendingSessionAction::Create)
 	{
-		BeginCreateSession(PendingMaxPlayers, bPendingIsLAN);
+		BeginCreateSession(PendingMaxPlayers, bPendingIsLAN, PendingRoomName, PendingListenMap);
 	}
 	else if (PendingAction == ELuxPendingSessionAction::Join)
 	{
@@ -457,6 +586,11 @@ bool ULuxSessionSubsystem::HasActiveSession() const
 		&& State->SessionInterface->GetNamedSession(ActiveSessionName) != nullptr;
 }
 
+FString ULuxSessionSubsystem::GetActiveRoomName() const
+{
+	return State ? State->ActiveRoomName : FString();
+}
+
 bool ULuxSessionSubsystem::IsOperationInProgress() const
 {
 	return State && State->bOperationInProgress;
@@ -464,7 +598,19 @@ bool ULuxSessionSubsystem::IsOperationInProgress() const
 
 void ULuxSessionSubsystem::ClearOnlineDelegates()
 {
-	if (!State || !State->SessionInterface.IsValid())
+	if (!State)
+	{
+		return;
+	}
+	if (State->IdentityInterface.IsValid() && State->LoginCompleteHandle.IsValid())
+	{
+		State->IdentityInterface->ClearOnLoginCompleteDelegate_Handle(0, State->LoginCompleteHandle);
+	}
+	if (State->IdentityInterface.IsValid() && State->AuthAboutToExpireHandle.IsValid())
+	{
+		State->IdentityInterface->ClearOnAuthAboutToExpireDelegate_Handle(State->AuthAboutToExpireHandle);
+	}
+	if (!State->SessionInterface.IsValid())
 	{
 		return;
 	}

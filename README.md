@@ -250,6 +250,8 @@
 
 ## Development Status
 
+스토브 PC 연동 빌드에는 [STOVE PCSDK Full C 3.6.0.0](https://developers.onstove.com/docs/stove/setup/sdk-installation)의 `Include`, `lib`, `dll` 폴더가 `ThirdParty/StovePCSDK`에 필요합니다. SDK는 Git에 포함되지 않으며, 없으면 스토브 인증은 비활성화됩니다. 로컬 Game 설정의 `[/Script/PROJECT_LUX.LuxStoveSubsystem]`에 `GameId`, `AppKey`, `Environment`를 지정합니다. 스토브 인증은 독립 실행 게임에서 수행하며, 스토브 런처와 EOS OpenID 공급자 설정도 필요합니다.
+
 현재 단계는 **Pre-Production / Prototype Planning**입니다.
 
 핵심 게임 루프와 주요 규칙은 정의되었으며, 다음 단계에서는 상세 기획서를 기준으로 최소 멀티플레이 프로토타입을 제작하고 실제 플레이테스트를 통해 밸런스를 검증합니다.

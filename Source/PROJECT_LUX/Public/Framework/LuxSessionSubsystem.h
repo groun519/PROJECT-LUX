@@ -61,6 +61,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(
 	FName,
 	SessionName
 );
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FLuxLoginCompleteSignature, bool, bWasSuccessful);
 
 struct FLuxSessionSubsystemState;
 
@@ -73,8 +74,11 @@ public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 
+	bool LoginEOS();
+	bool IsLoggedIn() const;
+
 	UFUNCTION(BlueprintCallable, Category = "Session")
-	bool CreateSession(int32 MaxPlayers = 6, bool bIsLAN = true);
+	bool CreateSession(int32 MaxPlayers = 6, bool bIsLAN = true, FString RoomName = TEXT(""), FName ListenMap = NAME_None);
 
 	UFUNCTION(BlueprintCallable, Category = "Session")
 	bool FindSessions(int32 MaxSearchResults = 50, bool bIsLAN = true);
@@ -100,6 +104,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Session")
 	bool IsOperationInProgress() const;
 
+	FString GetActiveRoomName() const;
+
 	UPROPERTY(BlueprintAssignable, Category = "Session")
 	FLuxCreateSessionCompleteSignature OnCreateSessionComplete;
 
@@ -112,11 +118,15 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Session")
 	FLuxDestroySessionCompleteSignature OnDestroySessionComplete;
 
+	UPROPERTY() FLuxLoginCompleteSignature OnLoginComplete;
+
 private:
 	UPROPERTY(Config)
 	TSoftObjectPtr<UWorld> DefaultListenMap;
 
-	bool BeginCreateSession(int32 MaxPlayers, bool bIsLAN);
+	bool BeginCreateSession(int32 MaxPlayers, bool bIsLAN, const FString& RoomName, FName ListenMap);
+	void HandleStoveStarted(bool bSucceeded);
+	void RefreshEOSLogin(int32 LocalUserNum);
 	bool BeginJoinSession(int32 SearchResultIndex);
 	bool BeginDestroySession();
 	void HandleCreateSessionComplete(FName SessionName, bool bWasSuccessful);
