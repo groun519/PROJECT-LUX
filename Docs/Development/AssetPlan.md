@@ -357,6 +357,15 @@ Phase 01 사용 목적:
 
 ---
 
+## 1.7 탄환 궤적 VFX - Niagara Examples Pack
+
+- Epic Games 무료 Fab 에셋: https://www.fab.com/listings/0e188eca-4e54-4fb2-a9ed-d8b8a565e600
+- 로컬 원본: `/Game/NiagaraExamples/`, Git 제외. 확인한 `NS_BulletTracer` 저장 버전은 UE 5.7.2이며, 캐릭터 Skeleton 의존성은 없다.
+- 용도: Phase 01 총알 궤적. 프로젝트 소유 `/Game/LUX/VFX/NS_Lux_BulletTrail` 변형은 원본 팩의 머티리얼을 사용한다.
+- UE 5.9에서 로드와 Niagara 컴파일을 확인했고, 3인 PIE에서 발사별 생성과 정리를 확인했다. 화면 품질은 플레이 테스트에서 조정한다.
+
+---
+
 # 2. FPS 시스템에 사용하지 않는 기존 후보
 
 ## FPS Automatic Rifle 01 Animations

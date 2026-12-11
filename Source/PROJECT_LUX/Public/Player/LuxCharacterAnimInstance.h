@@ -6,6 +6,7 @@
 
 class UAnimMontage;
 class UAnimSequence;
+class UCurveVector;
 class ALuxCharacter;
 class ALuxRevolver;
 struct FWeaponAimPoseSolution;
@@ -61,6 +62,20 @@ public:
 
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "Revolver|ThirdPerson")
 	float WeaponArmIKWeight = 0.0f;
+
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "Revolver|ThirdPerson")
+	float ReloadHandIKWeight = 0.0f;
+
+	// Left-hand IK target in hand_r bone space.
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "Revolver|ThirdPerson")
+	FVector ReloadHandIKTarget = FVector::ZeroVector;
+
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "Revolver|ThirdPerson")
+	FRotator ReloadHandIKRotation = FRotator::ZeroRotator;
+
+	// Right-hand IK offset in hand_r bone space.
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "Revolver|ThirdPerson")
+	FVector ReloadGunHandIKOffset = FVector::ZeroVector;
 
 	/** Normalized amount the weapon/hand is compressed by nearby geometry. */
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "Revolver|ThirdPerson")
@@ -267,9 +282,15 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "Revolver|ThirdPerson|Aim|IK")
 	FVector AimHandOffsetFromShoulder = FVector(8.65f, 54.37f, -0.08f);
 
-	// Stable elbow plane target for the nearly extended R21 one-handed pose.
-	UPROPERTY(EditDefaultsOnly, Category = "Revolver|ThirdPerson|Aim|IK")
-	FVector AimElbowPoleOffsetFromShoulder = FVector(18.0f, 25.0f, -48.0f);
+	// First-person hand motion adjusted for the third-person hand and arm lengths.
+	UPROPERTY(EditDefaultsOnly, Category = "Revolver|ThirdPerson|Reload")
+	TObjectPtr<UCurveVector> ReloadHandPositionPath;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Revolver|ThirdPerson|Reload")
+	TObjectPtr<UCurveVector> ReloadHandRotationPath;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Revolver|ThirdPerson|Reload")
+	TObjectPtr<UCurveVector> ReloadGunHandOffsetPath;
 
 	// Exponential response speed 15 reaches roughly 95% of a new target in 0.2 s.
 	UPROPERTY(EditDefaultsOnly, Category = "Revolver|ThirdPerson|Aim|IK", meta = (ClampMin = "0.0"))

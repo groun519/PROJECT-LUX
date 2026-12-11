@@ -56,6 +56,7 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Revolver")
 	bool IsCylinderOpen() const;
+	bool CanAim() const;
 
 	UFUNCTION(BlueprintPure, Category = "Revolver")
 	bool IsChamberLoaded(int32 ChamberIndex) const;
@@ -75,6 +76,7 @@ public:
 		USkeletalMeshComponent* ThirdPersonBody
 	);
 	void StopOwnerPresentation();
+	FVector GetFirstPersonMuzzleLocation() const;
 	bool GetThirdPersonMuzzleTransform(FTransform& OutTransform) const;
 
 	UFUNCTION(BlueprintCallable, Category = "Revolver|Reload")
@@ -82,9 +84,6 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Revolver|Reload")
 	void RequestCloseCylinder();
-
-	UFUNCTION(BlueprintCallable, Category = "Revolver|Reload")
-	void RequestCancelReload();
 
 	// Server-side production entry point. Future ammo inventory code must use this path.
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Revolver|Reload")
@@ -101,6 +100,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Revolver|Reload")
 	int32 GetActiveReloadPosition() const;
+
+	// Third-person weapon reload montage position in seconds, or -1 when inactive.
+	float GetThirdPersonReloadMontagePositionSeconds() const;
 
 	UFUNCTION(BlueprintPure, Category = "Revolver|Reload")
 	UAnimMontage* GetSingleRoundReloadMontage() const;
@@ -178,14 +180,14 @@ private:
 	UFUNCTION(Client, Reliable)
 	void ClientConfirmFire(uint16 RequestId, bool bAccepted, bool bDryFire);
 
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastBulletTrail(FVector_NetQuantize EndLocation);
+
 	UFUNCTION(Server, Reliable)
 	void ServerOpenCylinder();
 
 	UFUNCTION(Server, Reliable)
 	void ServerCloseCylinder();
-
-	UFUNCTION(Server, Reliable)
-	void ServerCancelReload();
 
 	bool CanFire(const ALuxCharacter* EquippedCharacter, double ServerTimeSeconds) const;
 	bool CanManipulateCylinder(const ALuxCharacter* EquippedCharacter) const;
@@ -214,7 +216,6 @@ private:
 	void StopReloadPresentation();
 	void StopThirdPersonReloadPresentation();
 	ALuxCharacter* TraceCharacter(const ALuxCharacter* EquippedCharacter, FHitResult& OutHit) const;
-	bool TryCancelReload();
 	bool TryCloseCylinder();
 	bool TryOpenCylinder();
 	void AdvanceCurrentChamber();
@@ -298,6 +299,9 @@ private:
 	TSoftObjectPtr<UNiagaraSystem> MuzzleFlashSystem;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Revolver|Presentation")
+	TSoftObjectPtr<UNiagaraSystem> BulletTrailSystem;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Revolver|Presentation")
 	TSoftObjectPtr<USoundBase> DryFireSound;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Revolver|Presentation")
@@ -335,6 +339,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UNiagaraSystem> ResolvedMuzzleFlashSystem;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UNiagaraSystem> ResolvedBulletTrailSystem;
 
 	UPROPERTY(Transient)
 	TObjectPtr<USoundBase> ResolvedDryFireSound;

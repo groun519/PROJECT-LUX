@@ -3,6 +3,7 @@
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimSequence.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Curves/CurveVector.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Pawn.h"
@@ -13,6 +14,8 @@
 
 const FName RightHandBone(TEXT("hand_r"));
 const FName RightUpperArmBone(TEXT("upperarm_r"));
+const FName RightForearmBone(TEXT("lowerarm_r"));
+const FName UpperSpineBone(TEXT("spine_03"));
 constexpr float AimTraceRange = 10000.0f;
 // The camera/muzzle fixed-point solve converges in a few passes because only
 // the muzzle offset changes. Four keeps the previous accuracy without a
@@ -104,15 +107,26 @@ struct FWeaponAimPoseContext
 {
 	float VisualBodyYaw = 0.0f;
 	float MaximumLookYaw = 0.0f;
+	float AimWeight = 0.0f;
+	float ForearmLength = 0.0f;
 	FVector ShoulderComponentLocation = FVector::ZeroVector;
 	FVector HandOffsetFromShoulder = FVector::ZeroVector;
-	FVector ElbowOffsetFromShoulder = FVector::ZeroVector;
+	FVector TorsoRight = FVector::ZeroVector;
 	FVector MuzzleOffsetInHand = FVector::ZeroVector;
 	FVector HandWorldScale = FVector::OneVector;
 	FVector MeshWorldUp = FVector::UpVector;
 	FQuat VisualBodyInComponentRotation = FQuat::Identity;
 	FQuat HandToMuzzleRotation = FQuat::Identity;
 	FTransform BodyComponentTransform = FTransform::Identity;
+
+	FVector LimitHandCrossBody(const FVector& HandLocation) const
+	{
+		const FVector HipRight = VisualBodyInComponentRotation.RotateVector(FVector(-1.0f, 0.0f, 0.0f));
+		const FVector BodyRight = FMath::Lerp(HipRight, TorsoRight, AimWeight).GetSafeNormal();
+		const float HandSide = FVector::DotProduct(HandLocation - ShoulderComponentLocation, BodyRight);
+		const float MinimumHandSide = FMath::Lerp(-12.0f, -6.0f, AimWeight);
+		return HandLocation + BodyRight * FMath::Max(MinimumHandSide - HandSide, 0.0f);
+	}
 };
 
 FWeaponAimTargetSolution ULuxCharacterAnimInstance::ResolveAimTarget(
@@ -182,18 +196,24 @@ FWeaponAimPoseSolution ULuxCharacterAnimInstance::SolvePoseForDirection(
 		),
 		-FMath::Clamp(DesiredMuzzleRotation.Pitch, -50.0f, 50.0f)
 	);
+	FRotator ArmAimRotation = Solution.WeaponAimRotation;
+	ArmAimRotation.Roll = -FMath::Clamp(DesiredMuzzleRotation.Pitch, -50.0f, 85.0f);
+	// Elevate before yaw so turning does not swing the aiming arm away from the view.
+	const FQuat ArmAimInBodyRotation =
+		FQuat(FVector::UpVector, FMath::DegreesToRadians(ArmAimRotation.Yaw))
+		* FQuat(FVector::ForwardVector, FMath::DegreesToRadians(-ArmAimRotation.Roll));
 	const FQuat WeaponAimInComponentRotation = (
 		Context.VisualBodyInComponentRotation
-		* MakeMeshSpaceLookQuaternion(Solution.WeaponAimRotation)
+		* ArmAimInBodyRotation
 	).GetNormalized();
-	Solution.HandComponentLocation = Context.ShoulderComponentLocation
+	Solution.HandComponentLocation = Context.LimitHandCrossBody(Context.ShoulderComponentLocation
 		+ WeaponAimInComponentRotation.RotateVector(
 			Context.HandOffsetFromShoulder
-		);
+		));
+	const FVector HipElbowOffset(-40.0f, 0.0f, -25.0f);
+	// Keep the relaxed elbow pole outside the body instead of rotating it with the view.
 	Solution.ElbowComponentLocation = Context.ShoulderComponentLocation
-		+ WeaponAimInComponentRotation.RotateVector(
-			Context.ElbowOffsetFromShoulder
-		);
+		+ Context.VisualBodyInComponentRotation.RotateVector(HipElbowOffset);
 	const FQuat DesiredMuzzleWorldRotation = FRotationMatrix::MakeFromXZ(
 		MuzzleDirection,
 		Context.MeshWorldUp
@@ -267,10 +287,26 @@ FWeaponAimPoseSolution ULuxCharacterAnimInstance::ResolveWeaponPose(
 			+ OutDesiredMuzzleForward * DesiredMuzzleReach;
 		const FVector HandWorldLocation =
 			Solution.PredictedMuzzleWorldLocation - MuzzleOffsetWorld;
-		Solution.HandComponentLocation =
-			Context.BodyComponentTransform.InverseTransformPosition(
-				HandWorldLocation
-			);
+		const FVector UnconstrainedHand = Context.BodyComponentTransform.InverseTransformPosition(HandWorldLocation);
+		Solution.HandComponentLocation = Context.LimitHandCrossBody(UnconstrainedHand);
+		if (!Solution.HandComponentLocation.Equals(UnconstrainedHand, KINDA_SMALL_NUMBER))
+		{
+			const FVector CorrectedHandWorld = Context.BodyComponentTransform.TransformPosition(Solution.HandComponentLocation);
+			for (int32 Iteration = 0; Iteration < MaximumAimSolveIterations; ++Iteration)
+			{
+				const FTransform HandTransform(Solution.HandWorldRotation, CorrectedHandWorld, Context.HandWorldScale);
+				Solution.PredictedMuzzleWorldLocation = HandTransform.TransformPosition(Context.MuzzleOffsetInHand);
+				const FVector AimDirection = (AimTarget.TargetWorldLocation - Solution.PredictedMuzzleWorldLocation).GetSafeNormal();
+				if (!AimDirection.IsNearlyZero())
+				{
+					OutDesiredMuzzleForward = AimDirection;
+					Solution.HandWorldRotation = (FRotationMatrix::MakeFromXZ(AimDirection, Context.MeshWorldUp).ToQuat()
+						* Context.HandToMuzzleRotation.Inverse()).GetNormalized();
+				}
+			}
+			const FTransform FinalHandTransform(Solution.HandWorldRotation, CorrectedHandWorld, Context.HandWorldScale);
+			Solution.PredictedMuzzleWorldLocation = FinalHandTransform.TransformPosition(Context.MuzzleOffsetInHand);
+		}
 		return Solution;
 	}
 
@@ -441,6 +477,7 @@ void ULuxCharacterAnimInstance::ResetPresentationState()
 	ViewBodyResidualYaw = 0.0f;
 	RevolverUpperBodyWeight = 0.0f;
 	RevolverAimWeight = 0.0f;
+	ReloadHandIKWeight = 0.0f;
 	TorsoLookShare = 0.0f;
 	Spine01AimRotation = FRotator::ZeroRotator;
 	Spine02AimRotation = FRotator::ZeroRotator;
@@ -559,6 +596,9 @@ void ULuxCharacterAnimInstance::UpdateLookPresentation(
 	// CharacterMesh0 is yawed -90 degrees relative to the actor. In mesh component
 	// space, camera pitch therefore rotates around -X (Roll), while Yaw remains Z.
 	const FRotator TargetLookRotation(0.0f, ClampedLookYaw, -ClampedLookPitch);
+	const float TorsoUpPitchLimit = 25.0f;
+	FRotator TargetTorsoLookRotation = TargetLookRotation;
+	TargetTorsoLookRotation.Roll = FMath::Max(TargetTorsoLookRotation.Roll, -TorsoUpPitchLimit);
 	SmoothedHeadLookRotation = FMath::RInterpTo(
 		SmoothedHeadLookRotation,
 		TargetLookRotation,
@@ -567,7 +607,7 @@ void ULuxCharacterAnimInstance::UpdateLookPresentation(
 	);
 	SmoothedTorsoLookRotation = FMath::RInterpTo(
 		SmoothedTorsoLookRotation,
-		TargetLookRotation,
+		TargetTorsoLookRotation,
 		DeltaSeconds,
 		TorsoLookResponseSpeed
 	);
@@ -641,6 +681,12 @@ void ULuxCharacterAnimInstance::UpdateLookPresentation(
 		HeadLookQuaternion,
 		0.65f * HeadLookShare
 	);
+	const float HeadPitchCompensation = -FMath::Min(
+		FMath::Max(-SmoothedHeadLookRotation.Roll - TorsoUpPitchLimit, 0.0f),
+		FMath::Max(SmoothedTorsoLookRotation.Roll - SmoothedHeadLookRotation.Roll, 0.0f)
+	) * TorsoLookShare;
+	NeckLookRotation.Roll += HeadPitchCompensation * 0.35f;
+	HeadLookRotation.Roll += HeadPitchCompensation * 0.65f;
 }
 
 void ULuxCharacterAnimInstance::UpdateWeaponPresentation(
@@ -648,9 +694,35 @@ void ULuxCharacterAnimInstance::UpdateWeaponPresentation(
 	float DeltaSeconds
 )
 {
+	const ALuxRevolver* Revolver = Character && !Character->IsDead() ? Character->GetEquippedRevolver() : nullptr;
+	const float ReloadMontagePositionSeconds = Revolver ? Revolver->GetThirdPersonReloadMontagePositionSeconds() : -1.0f;
+	float TargetWeight = 0.0f;
+	if (ReloadMontagePositionSeconds >= 0.0f && ReloadHandPositionPath && ReloadHandRotationPath && ReloadGunHandOffsetPath)
+	{
+		const FVector TargetPosition = ReloadHandPositionPath->GetVectorValue(ReloadMontagePositionSeconds);
+		const FVector Rotation = ReloadHandRotationPath->GetVectorValue(ReloadMontagePositionSeconds);
+		const FRotator TargetRotation(Rotation.X, Rotation.Y, Rotation.Z);
+		const FVector TargetGunOffset = ReloadGunHandOffsetPath->GetVectorValue(ReloadMontagePositionSeconds);
+		// The montage jumps between the open hold and individual round insertions.
+		// Interpolate the IK targets so those jumps do not snap the hands.
+		if (ReloadHandIKWeight <= KINDA_SMALL_NUMBER)
+		{
+			ReloadHandIKTarget = TargetPosition;
+			ReloadHandIKRotation = TargetRotation;
+			ReloadGunHandIKOffset = TargetGunOffset;
+		}
+		else
+		{
+			ReloadHandIKTarget = FMath::VInterpTo(ReloadHandIKTarget, TargetPosition, DeltaSeconds, 25.0f);
+			ReloadHandIKRotation = FMath::RInterpTo(ReloadHandIKRotation, TargetRotation, DeltaSeconds, 25.0f);
+			ReloadGunHandIKOffset = FMath::VInterpTo(ReloadGunHandIKOffset, TargetGunOffset, DeltaSeconds, 25.0f);
+		}
+		TargetWeight = 1.0f;
+	}
+	ReloadHandIKWeight = FMath::FInterpTo(ReloadHandIKWeight, TargetWeight, DeltaSeconds, 18.0f);
+
 	UpdateWeaponAim(Character, DeltaSeconds);
-	// A relaxed look is attention only. It must not steer the right clavicle or
-	// revolver; ADS explicitly opts the weapon chain into the aim direction.
+	// Only ADS adds a clavicle rotation; hip fire uses the arm IK without it.
 	RightClavicleAimRotation = RevolverAimWeight > KINDA_SMALL_NUMBER
 		? ScaleLookRotation(
 			MakeMeshSpaceLookQuaternion(WeaponAimRotation),
@@ -846,12 +918,15 @@ void ULuxCharacterAnimInstance::UpdateWeaponAim(
 )
 {
 	USkeletalMeshComponent* BodyMesh = GetSkelMeshComponent();
+	const float PreviousWeaponArmIKWeight = WeaponArmIKWeight;
 	ResetWeaponAimOutputs();
 	if (
 		!Character
 		|| !BodyMesh
 		|| !BodyMesh->DoesSocketExist(RightUpperArmBone)
 		|| !BodyMesh->DoesSocketExist(RightHandBone)
+		|| !BodyMesh->DoesSocketExist(RightForearmBone)
+		|| !BodyMesh->DoesSocketExist(UpperSpineBone)
 	)
 	{
 		SmoothedWeaponObstructionPullback = 0.0f;
@@ -860,18 +935,24 @@ void ULuxCharacterAnimInstance::UpdateWeaponAim(
 	}
 
 	const ALuxRevolver* Revolver = Character->GetEquippedRevolver();
+	WeaponArmIKWeight = FMath::FInterpTo(
+		PreviousWeaponArmIKWeight,
+		Revolver && !Character->IsDead() && Revolver->CanAim() ? RevolverUpperBodyWeight : 0.0f,
+		DeltaSeconds,
+		12.0f
+	);
 	FTransform MuzzleWorldTransform;
 	if (
-		RevolverAimWeight <= KINDA_SMALL_NUMBER
+		WeaponArmIKWeight <= KINDA_SMALL_NUMBER
 		|| !Revolver
 		|| !Revolver->GetThirdPersonMuzzleTransform(MuzzleWorldTransform)
 	)
 	{
+		WeaponArmIKWeight = 0.0f;
 		SmoothedWeaponObstructionPullback = 0.0f;
 		bWeaponArmIKSmoothingInitialized = false;
 		return;
 	}
-	WeaponArmIKWeight = RevolverAimWeight;
 	const FTransform HandWorldTransform = BodyMesh->GetSocketTransform(
 		RightHandBone,
 		RTS_World
@@ -893,6 +974,7 @@ void ULuxCharacterAnimInstance::UpdateWeaponAim(
 		? ViewBodyRotation->GetVisualBodyYaw()
 		: Character->GetActorRotation().Yaw;
 	PoseContext.MaximumLookYaw = MaximumLookYaw;
+	PoseContext.AimWeight = RevolverAimWeight;
 	PoseContext.VisualBodyInComponentRotation = FQuat(
 		FVector::UpVector,
 		FMath::DegreesToRadians(RootYawOffset)
@@ -901,8 +983,12 @@ void ULuxCharacterAnimInstance::UpdateWeaponAim(
 		RightUpperArmBone,
 		RTS_Component
 	).GetLocation();
-	PoseContext.HandOffsetFromShoulder = AimHandOffsetFromShoulder;
-	PoseContext.ElbowOffsetFromShoulder = AimElbowPoleOffsetFromShoulder;
+	PoseContext.TorsoRight = (PoseContext.ShoulderComponentLocation
+		- BodyMesh->GetSocketTransform(UpperSpineBone, RTS_Component).GetLocation()).GetSafeNormal2D();
+	PoseContext.ForearmLength = (BodyMesh->GetSocketTransform(RightHandBone, RTS_Component).GetLocation()
+		- BodyMesh->GetSocketTransform(RightForearmBone, RTS_Component).GetLocation()).Size();
+	PoseContext.HandOffsetFromShoulder = AimHandOffsetFromShoulder
+		* FMath::Lerp(0.8f, 1.0f, RevolverAimWeight);
 	PoseContext.HandToMuzzleRotation = (
 		HandWorldTransform.GetRotation().Inverse()
 		* MuzzleWorldTransform.GetRotation()
@@ -964,6 +1050,12 @@ void ULuxCharacterAnimInstance::UpdateWeaponAim(
 		PoseContext.BodyComponentTransform.InverseTransformVectorNoScale(
 			HandPullbackWorld
 		);
+	const FVector AimElbowTarget = Solution.HandComponentLocation
+		- PoseContext.BodyComponentTransform.InverseTransformVectorNoScale(DesiredMuzzleForward) * PoseContext.ForearmLength
+		+ PoseContext.TorsoRight * 10.0f;
+	Solution.ElbowComponentLocation = FMath::Lerp(
+		Solution.ElbowComponentLocation, AimElbowTarget, RevolverAimWeight
+	);
 
 	WeaponAimRotation = Solution.WeaponAimRotation;
 	const FQuat CurrentComponentRotation = BodyMesh->GetComponentQuat();

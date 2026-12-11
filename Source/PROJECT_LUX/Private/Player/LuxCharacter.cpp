@@ -1,6 +1,7 @@
 #include "Player/LuxCharacter.h"
 
 #include "Camera/CameraComponent.h"
+#include "CascadeFunctionLibrary.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -8,6 +9,7 @@
 #include "EnhancedInputSubsystems.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimSequenceBase.h"
+#include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "InputAction.h"
@@ -102,6 +104,10 @@ void ALuxCharacter::BeginPlay()
 void ALuxCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (bLocalAimIntent && EquippedRevolver && !EquippedRevolver->CanAim())
+	{
+		SetAiming(false);
+	}
 	UpdateFirstPersonPresentation(DeltaSeconds);
 }
 
@@ -142,7 +148,8 @@ bool ALuxCharacter::IsDead() const
 
 bool ALuxCharacter::IsAiming() const
 {
-	return IsLocallyControlled() ? bLocalAimIntent : bIsAiming;
+	return (!EquippedRevolver || EquippedRevolver->CanAim())
+		&& (IsLocallyControlled() ? bLocalAimIntent : bIsAiming);
 }
 
 bool ALuxCharacter::GetLocalAimIntentForDevelopment() const
@@ -157,7 +164,8 @@ bool ALuxCharacter::SetAimingForDevelopment(bool bNewAiming)
 		return false;
 	}
 
-	bIsAiming = bNewAiming && !DeathState.bIsDead;
+	bIsAiming = bNewAiming && !DeathState.bIsDead
+		&& (!EquippedRevolver || EquippedRevolver->CanAim());
 	ForceNetUpdate();
 	return true;
 }
@@ -245,6 +253,10 @@ bool ALuxCharacter::DieFromHit(const FHitResult& Hit, float ImpulseStrength, ACo
 	{
 		return false;
 	}
+	if (Hit.bBlockingHit)
+	{
+		MulticastPlayHitEffect(Hit.ImpactPoint, (Hit.TraceEnd - Hit.TraceStart).GetSafeNormal());
+	}
 
 	DeathState.InitialVelocity = GetVelocity();
 	DeathState.ImpulseStrength = FMath::Max(0.0f, ImpulseStrength);
@@ -262,6 +274,14 @@ bool ALuxCharacter::DieFromHit(const FHitResult& Hit, float ImpulseStrength, ACo
 	ForceNetUpdate();
 	OnDied.Broadcast(this, Killer);
 	return true;
+}
+
+void ALuxCharacter::MulticastPlayHitEffect_Implementation(FVector_NetQuantize Location, FVector_NetQuantizeNormal Direction)
+{
+	if (HitEffect && GetNetMode() != NM_DedicatedServer)
+	{
+		UCascadeFunctionLibrary::SpawnEmitterAtLocation(this, HitEffect, Location, Direction.Rotation(), FVector(0.8f));
+	}
 }
 
 void ALuxCharacter::OnRep_EquippedRevolver()
@@ -448,7 +468,8 @@ void ALuxCharacter::CancelHeldActions()
 
 void ALuxCharacter::SetAiming(bool bNewAiming)
 {
-	bNewAiming = bNewAiming && !DeathState.bIsDead;
+	bNewAiming = bNewAiming && !DeathState.bIsDead
+		&& (!EquippedRevolver || EquippedRevolver->CanAim());
 	if (bLocalAimIntent == bNewAiming)
 	{
 		return;
@@ -469,7 +490,8 @@ void ALuxCharacter::SetAiming(bool bNewAiming)
 
 void ALuxCharacter::ServerSetAiming_Implementation(bool bNewAiming)
 {
-	bIsAiming = bNewAiming && !DeathState.bIsDead;
+	bIsAiming = bNewAiming && !DeathState.bIsDead
+		&& (!EquippedRevolver || EquippedRevolver->CanAim());
 	ForceNetUpdate();
 }
 
@@ -504,6 +526,68 @@ void ALuxCharacter::UpdateFirstPersonPresentation(float DeltaSeconds)
 		DeltaSeconds,
 		12.0f
 	));
+	UpdateFirstPersonWeaponObstruction(DeltaSeconds);
+}
+
+void ALuxCharacter::UpdateFirstPersonWeaponObstruction(float DeltaSeconds)
+{
+	float TargetPullback = 0.0f;
+	float TargetPoseAlpha = 0.0f;
+	if (EquippedRevolver)
+	{
+		const FVector ViewLocation = FirstPersonCamera->GetComponentLocation();
+		const FVector ViewForward = FirstPersonCamera->GetForwardVector();
+		FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(LuxFirstPersonWeaponObstruction), false, this);
+		QueryParams.AddIgnoredActor(EquippedRevolver);
+		FHitResult PoseHit;
+		if (!IsAiming() && GetWorld()->SweepSingleByChannel(
+			PoseHit,
+			ViewLocation,
+			ViewLocation + ViewForward * 70.0f,
+			FQuat::Identity,
+			ECC_Visibility,
+			FCollisionShape::MakeSphere(2.0f),
+			QueryParams))
+		{
+			// The pose probe is camera-based so changing the pose cannot change its own target.
+			TargetPoseAlpha = FMath::Clamp((70.0f - PoseHit.Distance) / 25.0f, 0.0f, 1.0f);
+		}
+		// Remove the previous correction before tracing so the trace cannot feed back on itself.
+		const FVector MuzzleLocation = EquippedRevolver->GetFirstPersonMuzzleLocation()
+			+ ViewForward * FirstPersonWeaponPullback;
+		const float MuzzleDistance = FVector::DotProduct(MuzzleLocation - ViewLocation, ViewForward);
+		if (MuzzleDistance > 0.0f)
+		{
+			FHitResult Hit;
+			if (GetWorld()->SweepSingleByChannel(
+				Hit,
+				ViewLocation,
+				MuzzleLocation + ViewForward * 5.0f,
+				FQuat::Identity,
+				ECC_Visibility,
+				FCollisionShape::MakeSphere(2.0f),
+				QueryParams))
+			{
+				TargetPullback = FMath::Clamp(
+					FVector::DotProduct(MuzzleLocation - Hit.Location, ViewForward) + 5.0f,
+					0.0f,
+					FMath::Max(MuzzleDistance - 12.0f, 0.0f));
+			}
+		}
+	}
+	if (ULuxFirstPersonAnimInstance* AnimInstance = Cast<ULuxFirstPersonAnimInstance>(FirstPersonArms->GetAnimInstance()))
+	{
+		AnimInstance->WeaponObstructionAlpha = FMath::FInterpTo(
+			AnimInstance->WeaponObstructionAlpha, TargetPoseAlpha, DeltaSeconds, 12.0f);
+	}
+
+	const float PullbackSpeed = TargetPullback > FirstPersonWeaponPullback ? 600.0f : 180.0f;
+	const float NewPullback = FMath::FInterpConstantTo(
+		FirstPersonWeaponPullback, TargetPullback, DeltaSeconds, PullbackSpeed);
+	FVector ArmsLocation = FirstPersonArms->GetRelativeLocation();
+	ArmsLocation.X += FirstPersonWeaponPullback - NewPullback;
+	FirstPersonArms->SetRelativeLocation(ArmsLocation);
+	FirstPersonWeaponPullback = NewPullback;
 }
 
 void ALuxCharacter::CrouchStarted(const FInputActionValue& Value)
@@ -537,13 +621,10 @@ void ALuxCharacter::Reload(const FInputActionValue& Value)
 
 	if (!EquippedRevolver->IsCylinderOpen())
 	{
+		SetAiming(false);
 		EquippedRevolver->RequestOpenCylinder();
 	}
-	else if (EquippedRevolver->IsRoundInsertionPending())
-	{
-		EquippedRevolver->RequestCancelReload();
-	}
-	else
+	else if (!EquippedRevolver->IsRoundInsertionPending())
 	{
 		EquippedRevolver->RequestCloseCylinder();
 	}

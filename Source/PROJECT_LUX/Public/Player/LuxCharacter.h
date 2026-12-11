@@ -10,6 +10,7 @@ class UAnimMontage;
 class UAnimSequenceBase;
 class UInputAction;
 class UInputMappingContext;
+class UParticleSystem;
 class USceneComponent;
 class USkeletalMeshComponent;
 class ULuxViewBodyRotationComponent;
@@ -97,6 +98,9 @@ public:
 	ULuxViewBodyRotationComponent* GetViewBodyRotationComponent() const;
 
 private:
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastPlayHitEffect(FVector_NetQuantize Location, FVector_NetQuantizeNormal Direction);
+
 	UFUNCTION(Server, Reliable)
 	void ServerSetAiming(bool bNewAiming);
 
@@ -113,6 +117,7 @@ private:
 	void SetAiming(bool bNewAiming);
 	void UpdateFirstPersonAimAnimation();
 	void UpdateFirstPersonPresentation(float DeltaSeconds);
+	void UpdateFirstPersonWeaponObstruction(float DeltaSeconds);
 	void Fire(const FInputActionValue& Value);
 	void Reload(const FInputActionValue& Value);
 	void ReloadPosition1();
@@ -149,6 +154,9 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "Revolver")
 	TSubclassOf<ALuxRevolver> DefaultRevolverClass;
 
+	UPROPERTY(EditDefaultsOnly, Category = "Presentation")
+	TObjectPtr<UParticleSystem> HitEffect;
+
 	UPROPERTY(ReplicatedUsing = OnRep_EquippedRevolver, VisibleInstanceOnly, BlueprintReadOnly, Category = "Revolver", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<ALuxRevolver> EquippedRevolver;
 
@@ -160,6 +168,7 @@ private:
 	bool bIsAiming = false;
 
 	bool bLocalAimIntent = false;
+	float FirstPersonWeaponPullback = 0.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "View", meta = (ClampMin = "30.0", ClampMax = "120.0"))
 	float DefaultFieldOfView = 90.0f;

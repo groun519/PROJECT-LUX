@@ -326,8 +326,8 @@ feat: add authoritative revolver firing and lethal hits
 ### 실행 결과 - 2026-08-31 (Ready for Review)
 
 - Boolean `IA_Reload`를 `R`로 `IMC_Player`에 추가하고 Character 입력에 연결
-- `R` 입력은 Cylinder Closed에서 Open, Open/Idle에서 Close, 삽입 대기 중에는 Cancel로 동작
-- Open / Close / Cancel 요청은 장착 상태와 생존 상태를 Server에서 검증
+- `R` 입력은 Cylinder Closed에서 Open, Open/Idle에서 Close로 동작한다. 탄 삽입 중에는 Close 요청을 거부하며, 삽입 완료 후 다시 눌러 닫는다.
+- Open / Close 요청은 장착 상태와 생존 상태를 Server에서 검증
 - Live / Blank / Rubber가 모두 Server-only `BeginRoundInsertion` API를 사용하고 다음 빈 Chamber에 한 발씩 삽입
 - R21 `AM_Reload_SingleBullet_Revolver`를 명시적으로 참조하고 첫 삽입 박자에 맞춘 0.9초 후 Server 확정 타이머 연결
 - 삽입 시작/확정은 일반화된 `ReloadSequence`, `RoundInsertSequence`, `bRoundInsertionPending`만 복제하고 정확한 탄종은 비복제 유지

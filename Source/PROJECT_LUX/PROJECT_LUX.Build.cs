@@ -17,6 +17,7 @@ public class PROJECT_LUX : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new[]
 		{
+			"CascadeRuntime",
 			"EnhancedInput",
 			"InputCore",
 			"Niagara",

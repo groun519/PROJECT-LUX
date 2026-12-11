@@ -6,6 +6,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "Net/UnrealNetwork.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
@@ -172,6 +173,11 @@ bool ALuxRevolver::IsCylinderOpen() const
 	return bCylinderOpen;
 }
 
+bool ALuxRevolver::CanAim() const
+{
+	return !bCylinderOpen;
+}
+
 bool ALuxRevolver::IsChamberLoaded(int32 ChamberIndex) const
 {
 	return IsValidChamberIndex(ChamberIndex) && (LoadedMask & (1u << ChamberIndex)) != 0;
@@ -284,6 +290,11 @@ void ALuxRevolver::RequestOpenCylinder()
 	ServerOpenCylinder();
 }
 
+FVector ALuxRevolver::GetFirstPersonMuzzleLocation() const
+{
+	return FirstPersonMuzzleAnchor->GetComponentLocation();
+}
+
 bool ALuxRevolver::GetThirdPersonMuzzleTransform(FTransform& OutTransform) const
 {
 	if (!ThirdPersonMuzzleAnchor || !ThirdPersonWeaponMesh)
@@ -394,17 +405,6 @@ void ALuxRevolver::RequestCloseCylinder()
 	ServerCloseCylinder();
 }
 
-void ALuxRevolver::RequestCancelReload()
-{
-	if (HasAuthority())
-	{
-		TryCancelReload();
-		return;
-	}
-
-	ServerCancelReload();
-}
-
 bool ALuxRevolver::BeginRoundInsertion(int32 ReloadPosition, ELuxRevolverRoundType RoundType)
 {
 	ALuxCharacter* EquippedCharacter = Cast<ALuxCharacter>(GetOwner());
@@ -484,6 +484,15 @@ int32 ALuxRevolver::GetRoundInsertSequence() const
 int32 ALuxRevolver::GetActiveReloadPosition() const
 {
 	return ActiveReloadPosition;
+}
+
+float ALuxRevolver::GetThirdPersonReloadMontagePositionSeconds() const
+{
+	const UAnimInstance* AnimInstance = ThirdPersonWeaponMesh ? ThirdPersonWeaponMesh->GetAnimInstance() : nullptr;
+	return AnimInstance && ResolvedWeaponSingleRoundReloadMontage
+		&& AnimInstance->Montage_IsActive(ResolvedWeaponSingleRoundReloadMontage)
+		? AnimInstance->Montage_GetPosition(ResolvedWeaponSingleRoundReloadMontage)
+		: -1.0f;
 }
 
 UAnimMontage* ALuxRevolver::GetSingleRoundReloadMontage() const
@@ -651,12 +660,9 @@ bool ALuxRevolver::ResolveServerFire(bool& bOutDryFire)
 		return true;
 	}
 
-	ALuxCharacter* HitCharacter = nullptr;
 	FHitResult HitResult;
-	if (RoundType == ELuxRevolverRoundType::Live || RoundType == ELuxRevolverRoundType::Rubber)
-	{
-		HitCharacter = TraceCharacter(EquippedCharacter, HitResult);
-	}
+	// Blank shots use the same cosmetic path without applying the trace result.
+	ALuxCharacter* HitCharacter = TraceCharacter(EquippedCharacter, HitResult);
 
 	if (RoundType == ELuxRevolverRoundType::Live)
 	{
@@ -686,6 +692,7 @@ bool ALuxRevolver::ResolveServerFire(bool& bOutDryFire)
 		}
 	}
 
+	MulticastBulletTrail(HitResult.bBlockingHit ? HitResult.ImpactPoint : HitResult.TraceEnd);
 	++FireSequence;
 	ConsumeCurrentRoundAndAdvance();
 	ForceNetUpdate();
@@ -704,11 +711,6 @@ void ALuxRevolver::ServerOpenCylinder_Implementation()
 void ALuxRevolver::ServerCloseCylinder_Implementation()
 {
 	TryCloseCylinder();
-}
-
-void ALuxRevolver::ServerCancelReload_Implementation()
-{
-	TryCancelReload();
 }
 
 bool ALuxRevolver::CanFire(const ALuxCharacter* EquippedCharacter, double ServerTimeSeconds) const
@@ -830,6 +832,7 @@ void ALuxRevolver::ResolvePresentationAssets()
 	ResolvedThirdPersonAimFireAnimation = ThirdPersonAimFireAnimation.LoadSynchronous();
 	ResolvedThirdPersonReloadAnimation = ThirdPersonReloadAnimation.LoadSynchronous();
 	ResolvedMuzzleFlashSystem = MuzzleFlashSystem.LoadSynchronous();
+	ResolvedBulletTrailSystem = BulletTrailSystem.LoadSynchronous();
 	ResolvedDryFireSound = DryFireSound.LoadSynchronous();
 	ResolvedCylinderOpenSound = CylinderOpenSound.LoadSynchronous();
 	ResolvedCylinderCloseSound = CylinderCloseSound.LoadSynchronous();
@@ -871,6 +874,57 @@ void ALuxRevolver::PlayCylinderPresentation(bool bNowOpen)
 	{
 		StopReloadPresentation();
 	}
+}
+
+void ALuxRevolver::MulticastBulletTrail_Implementation(FVector_NetQuantize EndLocation)
+{
+	if (GetNetMode() == NM_DedicatedServer || !ResolvedBulletTrailSystem)
+	{
+		return;
+	}
+
+	const USceneComponent* Muzzle = IsLocallyPresented() ? FirstPersonMuzzleAnchor : ThirdPersonMuzzleAnchor;
+	if (!Muzzle)
+	{
+		return;
+	}
+	const FVector Start = Muzzle->GetComponentLocation();
+	const FVector Travel = EndLocation - Start;
+	const float Distance = Travel.Size();
+	if (Distance <= KINDA_SMALL_NUMBER)
+	{
+		return;
+	}
+
+	const float TravelSeconds = FMath::Clamp(Distance / 30000.0f, 0.05f, 0.3f);
+	constexpr float TrailSeconds = 0.25f;
+	UNiagaraComponent* Trail = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+		this, ResolvedBulletTrailSystem, Start, Travel.Rotation(), FVector::OneVector,
+		true, false, ENCPoolMethod::None, true
+	);
+	if (!Trail)
+	{
+		return;
+	}
+	Trail->SetVariablePosition(TEXT("User.SpawnPosition"), Start);
+	Trail->SetVariableFloat(TEXT("User.InitialSpeed"), Distance / TravelSeconds);
+	Trail->SetVariableFloat(TEXT("User.TrailDuration"), TrailSeconds);
+	Trail->Activate(true);
+
+	FLatentActionInfo MoveAction;
+	MoveAction.CallbackTarget = Trail;
+	MoveAction.Linkage = INDEX_NONE;
+	UKismetSystemLibrary::MoveComponentTo(
+		Trail, EndLocation, Travel.Rotation(), false, false, TravelSeconds, false,
+		EMoveComponentAction::Move, MoveAction
+	);
+	FTimerHandle HitTimer;
+	GetWorldTimerManager().SetTimer(
+		HitTimer, FTimerDelegate::CreateUObject(Trail, &UNiagaraComponent::SetVariableBool, FName(TEXT("User.Hit")), true),
+		TravelSeconds, false
+	);
+	FTimerHandle FinishTimer;
+	GetWorldTimerManager().SetTimer(FinishTimer, Trail, &UNiagaraComponent::DeactivateImmediate, TravelSeconds + TrailSeconds, false);
 }
 
 void ALuxRevolver::PlayFirePresentation(bool bDryFire)
@@ -971,6 +1025,7 @@ void ALuxRevolver::ScheduleCylinderOpenPoseHold(float DelaySeconds)
 
 void ALuxRevolver::HoldCylinderOpenPresentation()
 {
+	const FAlphaBlendArgs ReturnBlend(0.2f);
 	ALuxCharacter* EquippedCharacter = Cast<ALuxCharacter>(GetOwner());
 	if (IsLocallyPresented() && EquippedCharacter)
 	{
@@ -978,8 +1033,12 @@ void ALuxRevolver::HoldCylinderOpenPresentation()
 		{
 			if (UAnimInstance* AnimInstance = Arms->GetAnimInstance())
 			{
-				AnimInstance->Montage_SetPosition(
+				AnimInstance->Montage_Pause(ResolvedSingleRoundReloadMontage);
+				AnimInstance->Montage_PlayWithBlendIn(
 					ResolvedSingleRoundReloadMontage,
+					ReturnBlend,
+					1.0f,
+					EMontagePlayReturnType::MontageLength,
 					CylinderOpenPosePositionSeconds
 				);
 				AnimInstance->Montage_Pause(ResolvedSingleRoundReloadMontage);
@@ -989,8 +1048,12 @@ void ALuxRevolver::HoldCylinderOpenPresentation()
 		{
 			if (UAnimInstance* AnimInstance = FirstPersonWeaponMesh->GetAnimInstance())
 			{
-				AnimInstance->Montage_SetPosition(
+				AnimInstance->Montage_Pause(ResolvedWeaponSingleRoundReloadMontage);
+				AnimInstance->Montage_PlayWithBlendIn(
 					ResolvedWeaponSingleRoundReloadMontage,
+					ReturnBlend,
+					1.0f,
+					EMontagePlayReturnType::MontageLength,
 					CylinderOpenPosePositionSeconds
 				);
 				AnimInstance->Montage_Pause(ResolvedWeaponSingleRoundReloadMontage);
@@ -1007,7 +1070,14 @@ void ALuxRevolver::HoldCylinderOpenPresentation()
 			{
 				if (UAnimMontage* ActiveMontage = AnimInstance->GetCurrentActiveMontage())
 				{
-					AnimInstance->Montage_SetPosition(ActiveMontage, CylinderOpenPosePositionSeconds);
+					AnimInstance->Montage_Pause(ActiveMontage);
+					AnimInstance->Montage_PlayWithBlendIn(
+						ActiveMontage,
+						ReturnBlend,
+						1.0f,
+						EMontagePlayReturnType::MontageLength,
+						CylinderOpenPosePositionSeconds
+					);
 					AnimInstance->Montage_Pause(ActiveMontage);
 				}
 			}
@@ -1016,8 +1086,12 @@ void ALuxRevolver::HoldCylinderOpenPresentation()
 		{
 			if (UAnimInstance* AnimInstance = ThirdPersonWeaponMesh->GetAnimInstance())
 			{
-				AnimInstance->Montage_SetPosition(
+				AnimInstance->Montage_Pause(ResolvedWeaponSingleRoundReloadMontage);
+				AnimInstance->Montage_PlayWithBlendIn(
 					ResolvedWeaponSingleRoundReloadMontage,
+					ReturnBlend,
+					1.0f,
+					EMontagePlayReturnType::MontageLength,
 					CylinderOpenPosePositionSeconds
 				);
 				AnimInstance->Montage_Pause(ResolvedWeaponSingleRoundReloadMontage);
@@ -1206,30 +1280,6 @@ void ALuxRevolver::StopThirdPersonReloadPresentation()
 			AnimInstance->Montage_Stop(0.15f);
 		}
 	}
-}
-
-bool ALuxRevolver::TryCancelReload()
-{
-	ALuxCharacter* EquippedCharacter = Cast<ALuxCharacter>(GetOwner());
-	if (!CanManipulateCylinder(EquippedCharacter) || !bCylinderOpen)
-	{
-		LastReloadResultForDevelopment = TEXT("Rejected");
-		return false;
-	}
-
-	ClearPendingRoundInsertion();
-	bCylinderOpen = false;
-	LastReloadResultForDevelopment = TEXT("Cancelled");
-	ForceNetUpdate();
-	if (IsLocallyPresented())
-	{
-		PlayCylinderPresentation(false);
-	}
-	else if (IsRemotelyPresented())
-	{
-		PlayThirdPersonCylinderPresentation(false);
-	}
-	return true;
 }
 
 bool ALuxRevolver::TryCloseCylinder()

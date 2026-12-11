@@ -12,6 +12,10 @@
 	],
 	"Plugins": [
 		{
+			"Name": "Cascade",
+			"Enabled": true
+		},
+		{
 			"Name": "EnhancedInput",
 			"Enabled": true
 		},
