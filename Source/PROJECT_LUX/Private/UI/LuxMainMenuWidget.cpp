@@ -39,7 +39,14 @@ void ULuxMainMenuWidget::NativeConstruct()
 		SessionSubsystem->OnLoginComplete.AddUniqueDynamic(this, &ThisClass::OnLoginComplete);
 		if (SessionSubsystem->HasActiveSession())
 		{
-			ShowLobby();
+			if (GetWorld()->GetNetMode() == NM_Standalone)
+			{
+				SessionSubsystem->DestroySession();
+			}
+			else
+			{
+				ShowLobby();
+			}
 		}
 	}
 	OnRoomNameChanged(RoomNameInput->GetText());

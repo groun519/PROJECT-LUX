@@ -1,8 +1,10 @@
 #include "Player/LuxPlayerController.h"
 
 #include "Debug/LuxCheatManager.h"
+#include "EnhancedInputComponent.h"
 #include "Framework/LuxSessionSubsystem.h"
 #include "Player/LuxCharacter.h"
+#include "UI/LuxInGameMenuWidget.h"
 #include "Weapons/LuxRevolver.h"
 
 ALuxPlayerController::ALuxPlayerController()
@@ -14,11 +16,53 @@ void ALuxPlayerController::BeginPlayingState()
 {
 	Super::BeginPlayingState();
 
-	if (IsLocalController())
+	if (IsLocalController() && (!InGameMenu || !InGameMenu->IsInViewport()))
 	{
 		SetShowMouseCursor(false);
 		SetInputMode(FInputModeGameOnly());
 	}
+}
+
+void ALuxPlayerController::SetupInputComponent()
+{
+	Super::SetupInputComponent();
+	if (MenuAction)
+	{
+		CastChecked<UEnhancedInputComponent>(InputComponent)->BindAction(MenuAction, ETriggerEvent::Started, this, &ThisClass::OpenInGameMenu);
+	}
+}
+
+void ALuxPlayerController::OpenInGameMenu()
+{
+	if (!IsLocalController() || !InGameMenuClass || (InGameMenu && InGameMenu->IsInViewport()))
+	{
+		return;
+	}
+	if (!InGameMenu)
+	{
+		InGameMenu = CreateWidget<ULuxInGameMenuWidget>(this, InGameMenuClass);
+	}
+	InGameMenu->AddToViewport(100);
+	if (ALuxCharacter* ControlledCharacter = Cast<ALuxCharacter>(GetPawn()))
+	{
+		ControlledCharacter->CancelHeldActions();
+	}
+	InputComponent->bBlockInput = true;
+	SetShowMouseCursor(true);
+	FInputModeUIOnly InputMode;
+	InputMode.SetWidgetToFocus(InGameMenu->TakeWidget());
+	SetInputMode(InputMode);
+}
+
+void ALuxPlayerController::CloseInGameMenu()
+{
+	if (InGameMenu)
+	{
+		InGameMenu->RemoveFromParent();
+	}
+	InputComponent->bBlockInput = false;
+	SetShowMouseCursor(false);
+	SetInputMode(FInputModeGameOnly());
 }
 
 ULuxSessionSubsystem* ALuxPlayerController::GetLuxSessionSubsystem() const

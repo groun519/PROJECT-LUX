@@ -439,6 +439,13 @@ void ALuxCharacter::AimStopped(const FInputActionValue& Value)
 	SetAiming(false);
 }
 
+void ALuxCharacter::CancelHeldActions()
+{
+	SetAiming(false);
+	UnCrouch();
+	StopJumping();
+}
+
 void ALuxCharacter::SetAiming(bool bNewAiming)
 {
 	bNewAiming = bNewAiming && !DeathState.bIsDead;

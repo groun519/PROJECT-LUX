@@ -7,6 +7,8 @@
 enum class ELuxRevolverRoundType : uint8;
 class ALuxRevolver;
 class ULuxSessionSubsystem;
+class ULuxInGameMenuWidget;
+class UInputAction;
 
 UCLASS()
 class PROJECT_LUX_API ALuxPlayerController : public APlayerController
@@ -16,6 +18,8 @@ class PROJECT_LUX_API ALuxPlayerController : public APlayerController
 public:
 	ALuxPlayerController();
 	virtual void BeginPlayingState() override;
+	virtual void SetupInputComponent() override;
+	void CloseInGameMenu();
 
 	UFUNCTION(Exec)
 	void LuxSessionCreate(int32 MaxPlayers = 6, bool bIsLAN = true);
@@ -39,6 +43,7 @@ public:
 	void LuxLoadRound(FString RoundType, int32 ReloadPosition = 1);
 
 private:
+	void OpenInGameMenu();
 	ULuxSessionSubsystem* GetLuxSessionSubsystem() const;
 	ALuxRevolver* GetEquippedRevolver() const;
 
@@ -49,4 +54,13 @@ private:
 	void HandleDevelopmentFindSessionsComplete(bool bWasSuccessful, int32 ResultCount);
 
 	bool bDevelopmentJoinFirstResult = false;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Menu")
+	TObjectPtr<UInputAction> MenuAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Menu")
+	TSubclassOf<ULuxInGameMenuWidget> InGameMenuClass;
+
+	UPROPERTY(Transient)
+	TObjectPtr<ULuxInGameMenuWidget> InGameMenu;
 };

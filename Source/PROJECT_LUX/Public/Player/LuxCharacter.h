@@ -92,6 +92,7 @@ public:
 	bool Die();
 	bool DieFromHit(const FHitResult& Hit, float ImpulseStrength, AController* Killer = nullptr);
 	FLuxCharacterDied OnDied;
+	void CancelHeldActions();
 
 	ULuxViewBodyRotationComponent* GetViewBodyRotationComponent() const;
 
