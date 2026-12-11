@@ -190,7 +190,7 @@ https://www.fab.com/listings/b638db29-63a3-4eca-80eb-1fc8d932f0b9
 현재 사용 방향:
 
 - Phase 01의 FP 리볼버 팔 애니메이션 1순위
-- Aim / Fire / Single Bullet Reload 사용
+- Aim / Fire / Single Bullet Reload / Walk / AimWalk / Sprint 사용
 - Character / Revolver Control Rig 검증
 - 포함 Revolver Mesh 2개를 최종 총기 후보로 먼저 확인
 - R21 상체 애니메이션을 TP에도 재사용 가능한지 검증
@@ -387,6 +387,15 @@ Phase 01 사용 목적:
 보유 에셋이지만 전체 Blueprint Character Framework이므로 현재 Player 기반으로 사용하지 않는다.
 
 상태: **Not Used as Core Character Framework**
+
+---
+
+## 발소리 프로토타입 - Concrete Walking
+
+- 사용자 제공 원본: `freeeverythingxx-walking-on-concrete-ver-2-268513.mp3`.
+- UE 5.9에서 발소리 4개를 분리해 `/Game/External/FootstepConcrete/`에 SoundWave와 SoundCue로 임포트한다. Skeleton 의존성은 없다.
+- 걷기와 달리기의 발 디딤 및 점프 착지에 사용하는 로컬 프로토타입이다. 이동 블렌드의 이벤트 누락을 막고 SoundCue에서 캐릭터별 짧은 중복 재생을 제한한다. 원본 출처와 배포 조건을 확인하기 전까지 해당 Content 경로는 Git에서 제외한다.
+- 재생 볼륨 배율은 앉기 0.5, 걷기 0.75, 달리기 1.0, 착지 1.25다. 원격 플레이어의 달리기는 실제 이동 속도로 구분한다.
 
 ---
 

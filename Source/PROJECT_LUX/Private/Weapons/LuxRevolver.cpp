@@ -12,6 +12,7 @@
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 #include "Player/LuxCharacter.h"
+#include "Player/LuxCharacterMovementComponent.h"
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
 
@@ -642,6 +643,7 @@ bool ALuxRevolver::ResolveServerFire(bool& bOutDryFire)
 	}
 
 	LastFireServerTimeSeconds = ServerTimeSeconds;
+	CastChecked<ULuxCharacterMovementComponent>(EquippedCharacter->GetCharacterMovement())->BlockSprint(0.3f);
 	LastNonLethalHitForDevelopment.Reset();
 	const ELuxRevolverRoundType RoundType = ChamberRoundTypes[CurrentChamberIndex];
 

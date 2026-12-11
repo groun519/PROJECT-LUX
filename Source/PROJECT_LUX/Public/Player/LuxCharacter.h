@@ -119,6 +119,8 @@ private:
 	void UpdateFirstPersonPresentation(float DeltaSeconds);
 	void UpdateFirstPersonWeaponObstruction(float DeltaSeconds);
 	void Fire(const FInputActionValue& Value);
+	void FireAfterSprint();
+	void RestoreSprint();
 	void Reload(const FInputActionValue& Value);
 	void ReloadPosition1();
 	void ReloadPosition2();
@@ -132,6 +134,8 @@ private:
 	void Look(const FInputActionValue& Value);
 	void CrouchStarted(const FInputActionValue& Value);
 	void CrouchStopped(const FInputActionValue& Value);
+	void SprintStarted(const FInputActionValue& Value);
+	void SprintStopped(const FInputActionValue& Value);
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "View", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UCameraComponent> FirstPersonCamera;
@@ -168,6 +172,10 @@ private:
 	bool bIsAiming = false;
 
 	bool bLocalAimIntent = false;
+	bool bSprintHeld = false;
+	FTimerHandle SprintFireTimer;
+	FTimerHandle SprintLockTimer;
+	TWeakObjectPtr<ALuxRevolver> PendingSprintFireWeapon;
 	float FirstPersonWeaponPullback = 0.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "View", meta = (ClampMin = "30.0", ClampMax = "120.0"))
@@ -202,4 +210,7 @@ private:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> CrouchAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> SprintAction;
 };

@@ -21,6 +21,7 @@
 #include "Player/LuxCharacterMovementComponent.h"
 #include "Player/LuxPlayerController.h"
 #include "Player/LuxViewBodyRotationComponent.h"
+#include "TimerManager.h"
 #include "Weapons/LuxRevolver.h"
 
 ALuxCharacter::ALuxCharacter(const FObjectInitializer& ObjectInitializer)
@@ -434,6 +435,12 @@ void ALuxCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 		EnhancedInputComponent->BindAction(CrouchAction, ETriggerEvent::Completed, this, &ALuxCharacter::CrouchStopped);
 		EnhancedInputComponent->BindAction(CrouchAction, ETriggerEvent::Canceled, this, &ALuxCharacter::CrouchStopped);
 	}
+	if (SprintAction)
+	{
+		EnhancedInputComponent->BindAction(SprintAction, ETriggerEvent::Started, this, &ALuxCharacter::SprintStarted);
+		EnhancedInputComponent->BindAction(SprintAction, ETriggerEvent::Completed, this, &ALuxCharacter::SprintStopped);
+		EnhancedInputComponent->BindAction(SprintAction, ETriggerEvent::Canceled, this, &ALuxCharacter::SprintStopped);
+	}
 
 	// Until the inventory phase supplies an actual carried round, number keys are a
 	// non-Shipping Live-round driver for validating the final manual chamber flow.
@@ -464,6 +471,8 @@ void ALuxCharacter::CancelHeldActions()
 	SetAiming(false);
 	UnCrouch();
 	StopJumping();
+	bSprintHeld = false;
+	CastChecked<ULuxCharacterMovementComponent>(GetCharacterMovement())->SetWantsToSprint(false);
 }
 
 void ALuxCharacter::SetAiming(bool bNewAiming)
@@ -604,12 +613,61 @@ void ALuxCharacter::CrouchStopped(const FInputActionValue& Value)
 	UnCrouch();
 }
 
+void ALuxCharacter::SprintStarted(const FInputActionValue& Value)
+{
+	if (!DeathState.bIsDead && Value.Get<bool>())
+	{
+		bSprintHeld = true;
+		if (!GetWorldTimerManager().IsTimerActive(SprintLockTimer))
+		{
+			CastChecked<ULuxCharacterMovementComponent>(GetCharacterMovement())->SetWantsToSprint(true);
+		}
+	}
+}
+
+void ALuxCharacter::SprintStopped(const FInputActionValue& Value)
+{
+	(void)Value;
+	bSprintHeld = false;
+	CastChecked<ULuxCharacterMovementComponent>(GetCharacterMovement())->SetWantsToSprint(false);
+}
+
 void ALuxCharacter::Fire(const FInputActionValue& Value)
 {
-	if (!DeathState.bIsDead && Value.Get<bool>() && EquippedRevolver)
+	if (!DeathState.bIsDead && Value.Get<bool>() && EquippedRevolver
+		&& !EquippedRevolver->IsCylinderOpen() && !GetWorldTimerManager().IsTimerActive(SprintFireTimer))
 	{
+		const ULuxFirstPersonAnimInstance* Anim = FirstPersonArms
+			? Cast<ULuxFirstPersonAnimInstance>(FirstPersonArms->GetAnimInstance()) : nullptr;
+		const bool bDelayFire = Anim && Anim->bIsRunning;
+		const float FireDelay = bDelayFire ? 0.15f : 0.0f;
+		CastChecked<ULuxCharacterMovementComponent>(GetCharacterMovement())->SetWantsToSprint(false);
+		GetWorldTimerManager().SetTimer(SprintLockTimer, this, &ALuxCharacter::RestoreSprint, FireDelay + 0.3f, false);
+		if (bDelayFire)
+		{
+			PendingSprintFireWeapon = EquippedRevolver;
+			GetWorldTimerManager().SetTimer(SprintFireTimer, this, &ALuxCharacter::FireAfterSprint, FireDelay, false);
+		}
+		else
+		{
+			EquippedRevolver->RequestFire();
+		}
+	}
+}
+
+void ALuxCharacter::FireAfterSprint()
+{
+	if (!DeathState.bIsDead && PendingSprintFireWeapon.IsValid() && PendingSprintFireWeapon.Get() == EquippedRevolver)
+	{
+		GetWorldTimerManager().SetTimer(SprintLockTimer, this, &ALuxCharacter::RestoreSprint, 0.3f, false);
 		EquippedRevolver->RequestFire();
 	}
+	PendingSprintFireWeapon.Reset();
+}
+
+void ALuxCharacter::RestoreSprint()
+{
+	CastChecked<ULuxCharacterMovementComponent>(GetCharacterMovement())->SetWantsToSprint(bSprintHeld && !DeathState.bIsDead);
 }
 
 void ALuxCharacter::Reload(const FInputActionValue& Value)
