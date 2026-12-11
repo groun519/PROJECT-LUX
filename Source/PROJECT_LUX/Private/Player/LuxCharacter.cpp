@@ -239,7 +239,7 @@ bool ALuxCharacter::Die()
 	return DieFromHit(FHitResult(), 0.0f);
 }
 
-bool ALuxCharacter::DieFromHit(const FHitResult& Hit, float ImpulseStrength)
+bool ALuxCharacter::DieFromHit(const FHitResult& Hit, float ImpulseStrength, AController* Killer)
 {
 	if (!HasAuthority() || DeathState.bIsDead)
 	{
@@ -260,6 +260,7 @@ bool ALuxCharacter::DieFromHit(const FHitResult& Hit, float ImpulseStrength)
 	bLocalAimIntent = false;
 	ApplyDeathState();
 	ForceNetUpdate();
+	OnDied.Broadcast(this, Killer);
 	return true;
 }
 

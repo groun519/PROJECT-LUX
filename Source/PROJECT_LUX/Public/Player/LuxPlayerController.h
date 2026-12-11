@@ -15,6 +15,7 @@ class PROJECT_LUX_API ALuxPlayerController : public APlayerController
 
 public:
 	ALuxPlayerController();
+	virtual void BeginPlayingState() override;
 
 	UFUNCTION(Exec)
 	void LuxSessionCreate(int32 MaxPlayers = 6, bool bIsLAN = true);

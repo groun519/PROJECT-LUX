@@ -10,6 +10,17 @@ ALuxPlayerController::ALuxPlayerController()
 	CheatClass = ULuxCheatManager::StaticClass();
 }
 
+void ALuxPlayerController::BeginPlayingState()
+{
+	Super::BeginPlayingState();
+
+	if (IsLocalController())
+	{
+		SetShowMouseCursor(false);
+		SetInputMode(FInputModeGameOnly());
+	}
+}
+
 ULuxSessionSubsystem* ALuxPlayerController::GetLuxSessionSubsystem() const
 {
 	const UGameInstance* GameInstance = GetGameInstance();

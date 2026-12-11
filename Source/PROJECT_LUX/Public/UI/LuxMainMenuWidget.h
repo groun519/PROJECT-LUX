@@ -30,6 +30,7 @@ private:
 	UFUNCTION() void ExitGame();
 	UFUNCTION() void OnRoomNameChanged(const FText& Text);
 	UFUNCTION() void HostRoom();
+	UFUNCTION() void StartCombatTest();
 	UFUNCTION() void LeaveRoom();
 	UFUNCTION() void OnHostComplete(bool bWasSuccessful, FName SessionName);
 	UFUNCTION() void OnLoginComplete(bool bWasSuccessful);
@@ -53,6 +54,8 @@ private:
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UTextBlock> LobbyRoomName;
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UTextBlock> LobbyStatusText;
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UButton> LeaveLobbyButton;
+	UPROPERTY(meta = (BindWidget)) TObjectPtr<UButton> StartCombatTestButton;
+	UPROPERTY(EditDefaultsOnly, Category = "Test", meta = (AllowPrivateAccess = "true")) TSoftObjectPtr<UWorld> CombatTestMap;
 
 	UPROPERTY(Transient) TObjectPtr<ULuxSessionSubsystem> SessionSubsystem;
 	bool bLeavingLobby = false;

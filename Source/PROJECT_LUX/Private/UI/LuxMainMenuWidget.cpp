@@ -25,6 +25,7 @@ void ULuxMainMenuWidget::NativeOnInitialized()
 	RoomNameInput->OnTextChanged.AddDynamic(this, &ThisClass::OnRoomNameChanged);
 	ConfirmCreateButton->OnClicked.AddDynamic(this, &ThisClass::HostRoom);
 	LeaveLobbyButton->OnClicked.AddDynamic(this, &ThisClass::LeaveRoom);
+	StartCombatTestButton->OnClicked.AddDynamic(this, &ThisClass::StartCombatTest);
 }
 
 void ULuxMainMenuWidget::NativeConstruct()
@@ -161,6 +162,16 @@ void ULuxMainMenuWidget::ShowLobby()
 	RoomPages->SetVisibility(ESlateVisibility::Visible);
 	RoomPages->SetActiveWidgetIndex(3);
 	LobbyRoomName->SetText(FText::FromString(SessionSubsystem->GetActiveRoomName()));
+	StartCombatTestButton->SetVisibility(GetWorld()->GetNetMode() == NM_ListenServer ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+}
+
+void ULuxMainMenuWidget::StartCombatTest()
+{
+	UWorld* World = GetWorld();
+	if (World && World->GetNetMode() == NM_ListenServer && !CombatTestMap.IsNull())
+	{
+		World->ServerTravel(CombatTestMap.ToSoftObjectPath().GetLongPackageName() + TEXT("?listen"));
+	}
 }
 
 void ULuxMainMenuWidget::LeaveRoom()

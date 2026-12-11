@@ -14,7 +14,10 @@ class USceneComponent;
 class USkeletalMeshComponent;
 class ULuxViewBodyRotationComponent;
 class ALuxRevolver;
+class ALuxCharacter;
 struct FInputActionValue;
+
+DECLARE_MULTICAST_DELEGATE_TwoParams(FLuxCharacterDied, ALuxCharacter*, AController*);
 
 USTRUCT()
 struct FLuxDeathState
@@ -87,7 +90,8 @@ public:
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "State")
 	bool Die();
-	bool DieFromHit(const FHitResult& Hit, float ImpulseStrength);
+	bool DieFromHit(const FHitResult& Hit, float ImpulseStrength, AController* Killer = nullptr);
+	FLuxCharacterDied OnDied;
 
 	ULuxViewBodyRotationComponent* GetViewBodyRotationComponent() const;
 

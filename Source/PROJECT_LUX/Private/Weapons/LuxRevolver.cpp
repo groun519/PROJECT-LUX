@@ -663,7 +663,7 @@ bool ALuxRevolver::ResolveServerFire(bool& bOutDryFire)
 		LastFireResultForDevelopment = TEXT("Live");
 		if (HitCharacter)
 		{
-			HitCharacter->DieFromHit(HitResult, RagdollImpulseStrength);
+			HitCharacter->DieFromHit(HitResult, RagdollImpulseStrength, EquippedCharacter->GetController());
 		}
 	}
 	else if (RoundType == ELuxRevolverRoundType::Blank)
