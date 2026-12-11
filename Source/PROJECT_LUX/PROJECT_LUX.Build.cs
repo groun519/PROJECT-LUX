@@ -24,7 +24,9 @@ public class PROJECT_LUX : ModuleRules
 			"SlateCore",
 			"OnlineBase",
 			"OnlineSubsystem",
-			"OnlineSubsystemUtils"
+			"OnlineSubsystemUtils",
+			"OnlineSubsystemEOS",
+			"VoiceChat"
 		});
 
 		string StovePath = Path.GetFullPath(Path.Combine(ModuleDirectory, "../../ThirdParty/StovePCSDK"));

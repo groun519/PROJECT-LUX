@@ -224,6 +224,7 @@ bool ULuxSessionSubsystem::BeginCreateSession(int32 MaxPlayers, bool bIsLAN, con
 	SessionSettings.bAllowJoinViaPresence = !bIsLAN;
 	SessionSettings.bAllowJoinViaPresenceFriendsOnly = false;
 	SessionSettings.bUseLobbiesIfAvailable = !bIsLAN;
+	SessionSettings.bUseLobbiesVoiceChatIfAvailable = !bIsLAN && OnlineSubsystemName == EOS_SUBSYSTEM;
 	SessionSettings.Set(GLuxSessionMarker, true, EOnlineDataAdvertisementType::ViaOnlineServiceAndPing);
 	SessionSettings.Set(SETTING_MAPNAME, ListenMap.ToString(), EOnlineDataAdvertisementType::ViaOnlineServiceAndPing);
 	if (!RoomName.IsEmpty())
