@@ -241,7 +241,7 @@ bool ALuxCharacter::Die()
 
 bool ALuxCharacter::DieFromHit(const FHitResult& Hit, float ImpulseStrength, AController* Killer)
 {
-	if (!HasAuthority() || DeathState.bIsDead)
+	if (!HasAuthority() || !CanBeDamaged() || DeathState.bIsDead)
 	{
 		return false;
 	}

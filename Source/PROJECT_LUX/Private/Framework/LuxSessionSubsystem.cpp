@@ -288,8 +288,9 @@ void ULuxSessionSubsystem::HandleCreateSessionComplete(FName SessionName, bool b
 
 	UE_LOG(LogLuxSession, Display, TEXT("Created session [%s]."), *SessionName.ToString());
 	UWorld* World = GetWorld();
-	const FString TravelURL = State->ListenMap.ToString() + TEXT("?listen");
-	if (!World || !World->ServerTravel(TravelURL, true))
+	// Keep the current listen port while allowing the destination map to choose its GameMode.
+	const FString TravelURL = State->ListenMap.ToString() + TEXT("?listen?-game");
+	if (!World || !World->ServerTravel(TravelURL))
 	{
 		UE_LOG(LogLuxSession, Error, TEXT("Created session but Listen Travel to [%s] failed."), *TravelURL);
 		DestroySession();

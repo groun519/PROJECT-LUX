@@ -7,7 +7,6 @@
 #include "Components/WidgetSwitcher.h"
 #include "Engine/World.h"
 #include "Framework/LuxSessionSubsystem.h"
-#include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "OnlineSubsystemNames.h"
 #include "UI/LuxSettingsWidget.h"
@@ -26,8 +25,6 @@ void ULuxMainMenuWidget::NativeOnInitialized()
 	ExitButton->OnClicked.AddDynamic(this, &ThisClass::ExitGame);
 	RoomNameInput->OnTextChanged.AddDynamic(this, &ThisClass::OnRoomNameChanged);
 	ConfirmCreateButton->OnClicked.AddDynamic(this, &ThisClass::HostRoom);
-	LeaveLobbyButton->OnClicked.AddDynamic(this, &ThisClass::LeaveRoom);
-	StartCombatTestButton->OnClicked.AddDynamic(this, &ThisClass::StartCombatTest);
 	RefreshRoomsButton->OnClicked.AddDynamic(this, &ThisClass::RefreshRooms);
 }
 
@@ -38,20 +35,12 @@ void ULuxMainMenuWidget::NativeConstruct()
 	if (SessionSubsystem)
 	{
 		SessionSubsystem->OnCreateSessionComplete.AddUniqueDynamic(this, &ThisClass::OnHostComplete);
-		SessionSubsystem->OnDestroySessionComplete.AddUniqueDynamic(this, &ThisClass::OnLeaveComplete);
 		SessionSubsystem->OnLoginComplete.AddUniqueDynamic(this, &ThisClass::OnLoginComplete);
 		SessionSubsystem->OnFindSessionsComplete.AddUniqueDynamic(this, &ThisClass::OnFindRoomsComplete);
 		SessionSubsystem->OnJoinSessionComplete.AddUniqueDynamic(this, &ThisClass::OnJoinRoomComplete);
-		if (SessionSubsystem->HasActiveSession())
+		if (SessionSubsystem->HasActiveSession() && GetWorld()->GetNetMode() == NM_Standalone)
 		{
-			if (GetWorld()->GetNetMode() == NM_Standalone)
-			{
-				SessionSubsystem->DestroySession();
-			}
-			else
-			{
-				ShowLobby();
-			}
+			SessionSubsystem->DestroySession();
 		}
 	}
 	OnRoomNameChanged(RoomNameInput->GetText());
@@ -62,7 +51,6 @@ void ULuxMainMenuWidget::NativeDestruct()
 	if (SessionSubsystem)
 	{
 		SessionSubsystem->OnCreateSessionComplete.RemoveDynamic(this, &ThisClass::OnHostComplete);
-		SessionSubsystem->OnDestroySessionComplete.RemoveDynamic(this, &ThisClass::OnLeaveComplete);
 		SessionSubsystem->OnLoginComplete.RemoveDynamic(this, &ThisClass::OnLoginComplete);
 		SessionSubsystem->OnFindSessionsComplete.RemoveDynamic(this, &ThisClass::OnFindRoomsComplete);
 		SessionSubsystem->OnJoinSessionComplete.RemoveDynamic(this, &ThisClass::OnJoinRoomComplete);
@@ -123,7 +111,7 @@ void ULuxMainMenuWidget::HostRoom()
 	{
 		return;
 	}
-	if (!SessionSubsystem || !GetWorld())
+	if (!SessionSubsystem || !GetWorld() || LobbyMap.IsNull())
 	{
 		HostStatusText->SetText(NSLOCTEXT("LuxMenu", "HostUnavailable", "\ubc29\uc744 \ub9cc\ub4e4 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4."));
 		return;
@@ -144,7 +132,7 @@ void ULuxMainMenuWidget::HostRoom()
 		return;
 	}
 	HostStatusText->SetText(NSLOCTEXT("LuxMenu", "CreatingRoom", "\ubc29 \uc0dd\uc131 \uc911..."));
-	const FName ListenMap(*UWorld::RemovePIEPrefix(GetWorld()->GetOutermost()->GetName()));
+	const FName ListenMap(*LobbyMap.ToSoftObjectPath().GetLongPackageName());
 	const bool bIsLAN = SessionSubsystem->GetOnlineSubsystemName() == NULL_SUBSYSTEM;
 	if (!SessionSubsystem->CreateSession(6, bIsLAN, RoomName, ListenMap))
 	{
@@ -289,55 +277,5 @@ void ULuxMainMenuWidget::OnHostComplete(bool bWasSuccessful, FName SessionName)
 		RoomNameInput->SetIsEnabled(true);
 		OnRoomNameChanged(RoomNameInput->GetText());
 		HostStatusText->SetText(NSLOCTEXT("LuxMenu", "HostFailed", "\ubc29\uc744 \ub9cc\ub4e4\uc9c0 \ubabb\ud588\uc2b5\ub2c8\ub2e4."));
-	}
-}
-
-void ULuxMainMenuWidget::ShowLobby()
-{
-	MenuNavigation->SetVisibility(ESlateVisibility::Collapsed);
-	RoomPages->SetVisibility(ESlateVisibility::Visible);
-	RoomPages->SetActiveWidgetIndex(3);
-	LobbyRoomName->SetText(FText::FromString(SessionSubsystem->GetActiveRoomName()));
-	StartCombatTestButton->SetVisibility(GetWorld()->GetNetMode() == NM_ListenServer ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-}
-
-void ULuxMainMenuWidget::StartCombatTest()
-{
-	UWorld* World = GetWorld();
-	if (World && World->GetNetMode() == NM_ListenServer && !CombatTestMap.IsNull())
-	{
-		World->ServerTravel(CombatTestMap.ToSoftObjectPath().GetLongPackageName() + TEXT("?listen"));
-	}
-}
-
-void ULuxMainMenuWidget::LeaveRoom()
-{
-	if (!SessionSubsystem || !GetWorld())
-	{
-		return;
-	}
-	bLeavingLobby = true;
-	LeaveLobbyButton->SetIsEnabled(false);
-	if (!SessionSubsystem->DestroySession() && bLeavingLobby)
-	{
-		OnLeaveComplete(false, NAME_None);
-	}
-}
-
-void ULuxMainMenuWidget::OnLeaveComplete(bool bWasSuccessful, FName SessionName)
-{
-	if (!bLeavingLobby)
-	{
-		return;
-	}
-	bLeavingLobby = false;
-	if (bWasSuccessful)
-	{
-		UGameplayStatics::OpenLevel(this, FName(*UWorld::RemovePIEPrefix(GetWorld()->GetOutermost()->GetName())));
-	}
-	else
-	{
-		LeaveLobbyButton->SetIsEnabled(true);
-		LobbyStatusText->SetText(NSLOCTEXT("LuxMenu", "LeaveFailed", "\ubc29\uc5d0\uc11c \ub098\uac00\uc9c0 \ubabb\ud588\uc2b5\ub2c8\ub2e4."));
 	}
 }

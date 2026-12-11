@@ -32,16 +32,12 @@ private:
 	UFUNCTION() void ExitGame();
 	UFUNCTION() void OnRoomNameChanged(const FText& Text);
 	UFUNCTION() void HostRoom();
-	UFUNCTION() void StartCombatTest();
-	UFUNCTION() void LeaveRoom();
 	UFUNCTION() void OnHostComplete(bool bWasSuccessful, FName SessionName);
 	UFUNCTION() void OnLoginComplete(bool bWasSuccessful);
-	UFUNCTION() void OnLeaveComplete(bool bWasSuccessful, FName SessionName);
 	UFUNCTION() void RefreshRooms();
 	UFUNCTION() void OnFindRoomsComplete(bool bWasSuccessful, int32 ResultCount);
 	UFUNCTION() void OnJoinRoomComplete(bool bWasSuccessful, FName SessionName);
 	void JoinRoom(int32 ResultIndex);
-	void ShowLobby();
 
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UWidgetSwitcher> MenuNavigation;
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UWidgetSwitcher> RoomPages;
@@ -57,18 +53,13 @@ private:
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UEditableTextBox> RoomNameInput;
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UButton> ConfirmCreateButton;
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UTextBlock> HostStatusText;
-	UPROPERTY(meta = (BindWidget)) TObjectPtr<UTextBlock> LobbyRoomName;
-	UPROPERTY(meta = (BindWidget)) TObjectPtr<UTextBlock> LobbyStatusText;
-	UPROPERTY(meta = (BindWidget)) TObjectPtr<UButton> LeaveLobbyButton;
-	UPROPERTY(meta = (BindWidget)) TObjectPtr<UButton> StartCombatTestButton;
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UButton> RefreshRoomsButton;
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UVerticalBox> RoomList;
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UTextBlock> RoomListStatus;
 	UPROPERTY(EditDefaultsOnly, Category = "Rooms") TSubclassOf<ULuxRoomEntryWidget> RoomEntryClass;
-	UPROPERTY(EditDefaultsOnly, Category = "Test", meta = (AllowPrivateAccess = "true")) TSoftObjectPtr<UWorld> CombatTestMap;
+	UPROPERTY(EditDefaultsOnly, Category = "Rooms", meta = (AllowPrivateAccess = "true")) TSoftObjectPtr<UWorld> LobbyMap;
 
 	UPROPERTY(Transient) TObjectPtr<ULuxSessionSubsystem> SessionSubsystem;
-	bool bLeavingLobby = false;
 	bool bHostingAfterLogin = false;
 	bool bSearchingAfterLogin = false;
 	bool bSearchingRooms = false;

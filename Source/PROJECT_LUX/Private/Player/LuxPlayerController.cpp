@@ -2,9 +2,12 @@
 
 #include "Debug/LuxCheatManager.h"
 #include "EnhancedInputComponent.h"
+#include "Engine/World.h"
 #include "Framework/LuxSessionSubsystem.h"
+#include "Interaction/LuxInteractable.h"
 #include "Player/LuxCharacter.h"
 #include "UI/LuxInGameMenuWidget.h"
+#include "UI/LuxInteractionPromptWidget.h"
 #include "Weapons/LuxRevolver.h"
 
 ALuxPlayerController::ALuxPlayerController()
@@ -23,6 +26,15 @@ void ALuxPlayerController::BeginPlayingState()
 	}
 }
 
+void ALuxPlayerController::PlayerTick(float DeltaSeconds)
+{
+	Super::PlayerTick(DeltaSeconds);
+	if (IsLocalController())
+	{
+		UpdateInteractionFocus();
+	}
+}
+
 void ALuxPlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
@@ -30,9 +42,23 @@ void ALuxPlayerController::SetupInputComponent()
 	{
 		CastChecked<UEnhancedInputComponent>(InputComponent)->BindAction(MenuAction, ETriggerEvent::Started, this, &ThisClass::OpenInGameMenu);
 	}
+	if (InteractAction)
+	{
+		CastChecked<UEnhancedInputComponent>(InputComponent)->BindAction(InteractAction, ETriggerEvent::Started, this, &ThisClass::Interact);
+	}
 }
 
 void ALuxPlayerController::OpenInGameMenu()
+{
+	ShowInGameMenu(false);
+}
+
+void ALuxPlayerController::OpenLobbyTerminal()
+{
+	ShowInGameMenu(true);
+}
+
+void ALuxPlayerController::ShowInGameMenu(bool bFromLobbyTerminal)
 {
 	if (!IsLocalController() || !InGameMenuClass || (InGameMenu && InGameMenu->IsInViewport()))
 	{
@@ -42,7 +68,13 @@ void ALuxPlayerController::OpenInGameMenu()
 	{
 		InGameMenu = CreateWidget<ULuxInGameMenuWidget>(this, InGameMenuClass);
 	}
+	InGameMenu->SetLobbyTerminalContext(bFromLobbyTerminal);
 	InGameMenu->AddToViewport(100);
+	FocusedInteractable.Reset();
+	if (InteractionPrompt)
+	{
+		InteractionPrompt->SetVisibility(ESlateVisibility::Collapsed);
+	}
 	if (ALuxCharacter* ControlledCharacter = Cast<ALuxCharacter>(GetPawn()))
 	{
 		ControlledCharacter->CancelHeldActions();
@@ -52,6 +84,54 @@ void ALuxPlayerController::OpenInGameMenu()
 	FInputModeUIOnly InputMode;
 	InputMode.SetWidgetToFocus(InGameMenu->TakeWidget());
 	SetInputMode(InputMode);
+}
+
+void ALuxPlayerController::UpdateInteractionFocus()
+{
+	AActor* Target = nullptr;
+	const ALuxCharacter* ControlledCharacter = Cast<ALuxCharacter>(GetPawn());
+	if (ControlledCharacter && !ControlledCharacter->IsDead() && (!InGameMenu || !InGameMenu->IsInViewport()))
+	{
+		FVector ViewLocation;
+		FRotator ViewRotation;
+		GetPlayerViewPoint(ViewLocation, ViewRotation);
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(LuxInteraction), false, ControlledCharacter);
+		Params.AddIgnoredActor(ControlledCharacter->GetEquippedRevolver());
+		FHitResult Hit;
+		GetWorld()->LineTraceSingleByChannel(Hit, ViewLocation, ViewLocation + ViewRotation.Vector() * 250.0f, ECC_Visibility, Params);
+		if (AActor* HitActor = Hit.GetActor(); HitActor && HitActor->Implements<ULuxInteractable>())
+		{
+			Target = HitActor;
+		}
+	}
+
+	if (FocusedInteractable.Get() == Target && !FocusedInteractable.IsStale())
+	{
+		return;
+	}
+	FocusedInteractable = Target;
+	if (Target && !InteractionPrompt && InteractionPromptClass)
+	{
+		InteractionPrompt = CreateWidget<ULuxInteractionPromptWidget>(this, InteractionPromptClass);
+		InteractionPrompt->AddToViewport(50);
+	}
+	if (InteractionPrompt)
+	{
+		if (Target)
+		{
+			InteractionPrompt->SetInteractionLabel(ILuxInteractable::Execute_GetInteractionLabel(Target));
+		}
+		InteractionPrompt->SetVisibility(Target ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	}
+}
+
+void ALuxPlayerController::Interact()
+{
+	UpdateInteractionFocus();
+	if (AActor* Target = FocusedInteractable.Get())
+	{
+		ILuxInteractable::Execute_Interact(Target, this);
+	}
 }
 
 void ALuxPlayerController::CloseInGameMenu()

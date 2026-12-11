@@ -11,4 +11,10 @@ class PROJECT_LUX_API ALuxGameMode : public AGameModeBase
 
 public:
 	ALuxGameMode();
+
+protected:
+	virtual void FinishRestartPlayer(AController* NewPlayer, const FRotator& StartRotation) override;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Rules")
+	bool bPlayersCanBeDamaged = true;
 };
