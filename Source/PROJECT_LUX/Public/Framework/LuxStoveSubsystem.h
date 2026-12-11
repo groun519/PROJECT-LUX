@@ -18,6 +18,7 @@ public:
 	virtual void Deinitialize() override;
 	bool Start(FLuxStoveStartComplete Completion);
 	bool GetAccessToken(FString& OutToken) const;
+	bool GetNickname(FString& OutNickname) const;
 
 private:
 	static void OnLauncherChecked(const IStoveCallbackResult* Result, const IStoveRestartAppIfNecessaryOutcome* Outcome);

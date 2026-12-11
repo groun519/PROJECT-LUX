@@ -139,6 +139,33 @@ bool ULuxStoveSubsystem::GetAccessToken(FString& OutToken) const
 #endif
 }
 
+bool ULuxStoveSubsystem::GetNickname(FString& OutNickname) const
+{
+	OutNickname.Reset();
+#if WITH_STOVE_PCSDK
+	if (!bInitialized)
+	{
+		return false;
+	}
+	IStoveUser* User = nullptr;
+	IStoveResult* Result = Stove_GetUser(&User);
+	if (Result && Result->IsSuccessful() && User && User->GetNickName())
+	{
+		OutNickname = User->GetNickName();
+		OutNickname.TrimStartAndEndInline();
+	}
+	if (User)
+	{
+		User->Destroy();
+	}
+	if (Result)
+	{
+		Result->Destroy();
+	}
+#endif
+	return !OutNickname.IsEmpty();
+}
+
 bool ULuxStoveSubsystem::Tick(float DeltaTime)
 {
 #if WITH_STOVE_PCSDK

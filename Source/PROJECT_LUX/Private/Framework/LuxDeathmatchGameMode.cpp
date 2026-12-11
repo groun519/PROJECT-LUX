@@ -24,9 +24,10 @@ void ALuxDeathmatchGameMode::FinishRestartPlayer(AController* NewPlayer, const F
 			if (SpawnedCharacter && SpawnedCharacter->GetEquippedRevolver())
 			{
 				ALuxRevolver* Revolver = SpawnedCharacter->GetEquippedRevolver();
-				for (int32 Index = 0; Index < ALuxRevolver::ChamberCount; ++Index)
+				for (int32 Index = 0; Index < 3; ++Index)
 				{
-					Revolver->SetChamberRoundTypeForDevelopment(Index, ELuxRevolverRoundType::Live);
+					const int32 ChamberIndex = (Revolver->GetCurrentChamberIndex() + Index) % ALuxRevolver::ChamberCount;
+					Revolver->SetChamberRoundTypeForDevelopment(ChamberIndex, ELuxRevolverRoundType::Live);
 				}
 			}
 		}));

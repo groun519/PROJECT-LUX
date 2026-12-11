@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Components/ComboBoxString.h"
 #include "LuxSettingsWidget.generated.h"
 
 class UButton;
@@ -17,11 +18,15 @@ protected:
 
 private:
 	void SelectPage(int32 PageIndex);
+	void UpdateOptionLanguage(bool bEnglish);
 	UFUNCTION() void ShowDisplay();
 	UFUNCTION() void ShowAudio();
 	UFUNCTION() void ShowControls();
 	UFUNCTION() void ShowGame();
 	UFUNCTION() void CloseSettings();
+	UFUNCTION() void OnMouseSensitivityChanged(float Value);
+	UFUNCTION() void OnAimSensitivityChanged(float Value);
+	UFUNCTION() void OnLanguageChanged(FString SelectedItem, ESelectInfo::Type SelectionType);
 
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UWidgetSwitcher> SettingsPages;
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UButton> DisplayButton;

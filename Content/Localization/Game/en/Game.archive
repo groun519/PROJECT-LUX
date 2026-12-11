@@ -1,0 +1,680 @@
+{
+	"FormatVersion": 2,
+	"Namespace": "",
+	"Children": [
+		{
+			"Source": {
+				"Text": "게임"
+			},
+			"Translation": {
+				"Text": "Game"
+			},
+			"Key": "ADFE602652B7A2E749C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "게임"
+			},
+			"Translation": {
+				"Text": "Game"
+			},
+			"Key": "ADFE60267C67F7D249C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "계속하기"
+			},
+			"Translation": {
+				"Text": "Resume"
+			},
+			"Key": "A27FC929FF0D801249C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "그래픽"
+			},
+			"Translation": {
+				"Text": "Graphics"
+			},
+			"Key": "ADFE6026108FC68C49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "그래픽 품질"
+			},
+			"Translation": {
+				"Text": "Graphics Quality"
+			},
+			"Key": "ADFE602639B5347949C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "기본 조작"
+			},
+			"Translation": {
+				"Text": "Basic Controls"
+			},
+			"Key": "ADFE60265AE97ACA49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "기본값 복원"
+			},
+			"Translation": {
+				"Text": "Restore Defaults"
+			},
+			"Key": "ADFE6026C9263F3949C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "뒤로"
+			},
+			"Translation": {
+				"Text": "Back"
+			},
+			"Key": "ADFE6026BD7ECC2149C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "뒤로"
+			},
+			"Translation": {
+				"Text": "Back"
+			},
+			"Key": "C24AA364BD7ECC2149C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "디스플레이"
+			},
+			"Translation": {
+				"Text": "Display"
+			},
+			"Key": "ADFE60262AD3A4CA49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "마우스"
+			},
+			"Translation": {
+				"Text": "Mouse"
+			},
+			"Key": "ADFE6026936A660A49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "마우스 감도"
+			},
+			"Translation": {
+				"Text": "Mouse Sensitivity"
+			},
+			"Key": "ADFE6026C80B82A249C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "만들기"
+			},
+			"Translation": {
+				"Text": "Create"
+			},
+			"Key": "C24AA3649235B36549C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "모션 블러"
+			},
+			"Translation": {
+				"Text": "Motion Blur"
+			},
+			"Key": "ADFE602635C463DD49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "밝기"
+			},
+			"Translation": {
+				"Text": "Brightness"
+			},
+			"Key": "ADFE6026300914CC49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "방 나가기"
+			},
+			"Translation": {
+				"Text": "Leave Room"
+			},
+			"Key": "A27FC92915A02E2849C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "방 만들기"
+			},
+			"Translation": {
+				"Text": "Create Room"
+			},
+			"Key": "C24AA3649A122AC049C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "방 이름"
+			},
+			"Translation": {
+				"Text": "Room Name"
+			},
+			"Key": "28E90E851D9E66A549C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "방 이름"
+			},
+			"Translation": {
+				"Text": "Room Name"
+			},
+			"Key": "C24AA3649B6B077C49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "방 이름"
+			},
+			"Translation": {
+				"Text": "Room Name"
+			},
+			"Key": "C24AA364A478F93949C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "배경 음악"
+			},
+			"Translation": {
+				"Text": "Music"
+			},
+			"Key": "ADFE6026CD81950E49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "비공개 방 참가"
+			},
+			"Translation": {
+				"Text": "Join Private Room"
+			},
+			"Key": "C24AA36495CBFCA949C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "새로고침"
+			},
+			"Translation": {
+				"Text": "Refresh"
+			},
+			"Key": "C24AA364B86505CF49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "설정"
+			},
+			"Translation": {
+				"Text": "Settings"
+			},
+			"Key": "A27FC9293FDD5FE449C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "설정"
+			},
+			"Translation": {
+				"Text": "Settings"
+			},
+			"Key": "ADFE6026C2AE800349C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "설정"
+			},
+			"Translation": {
+				"Text": "Settings"
+			},
+			"Key": "C24AA3643FDD5FE449C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "소리"
+			},
+			"Translation": {
+				"Text": "Audio"
+			},
+			"Key": "ADFE6026CCF084AF49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "수직 동기화"
+			},
+			"Translation": {
+				"Text": "VSync"
+			},
+			"Key": "ADFE6026AFBFBEA849C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "실험 참가"
+			},
+			"Translation": {
+				"Text": "Join Experiment"
+			},
+			"Key": "C24AA3644BE35EBB49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "앉기"
+			},
+			"Translation": {
+				"Text": "Crouch"
+			},
+			"Key": "ADFE6026F956C1ED49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "앉기 방식"
+			},
+			"Translation": {
+				"Text": "Crouch Mode"
+			},
+			"Key": "ADFE6026FC4A1C7849C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "언어"
+			},
+			"Translation": {
+				"Text": "Language"
+			},
+			"Key": "ADFE60265BE6195E49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "음량"
+			},
+			"Translation": {
+				"Text": "Volume"
+			},
+			"Key": "ADFE602646173EC849C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "음성 채팅"
+			},
+			"Translation": {
+				"Text": "Voice Chat"
+			},
+			"Key": "ADFE60265F15AD4449C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "이동"
+			},
+			"Translation": {
+				"Text": "Move"
+			},
+			"Key": "ADFE6026CF6AF3D249C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "인원"
+			},
+			"Translation": {
+				"Text": "Players"
+			},
+			"Key": "C24AA36467C7959449C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "자막"
+			},
+			"Translation": {
+				"Text": "Subtitles"
+			},
+			"Key": "ADFE6026907F856549C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "전체 음량"
+			},
+			"Translation": {
+				"Text": "Master Volume"
+			},
+			"Key": "ADFE6026580F092B49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "전투 시작"
+			},
+			"Translation": {
+				"Text": "Start Combat"
+			},
+			"Key": "A27FC929B9317EA149C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "점프"
+			},
+			"Translation": {
+				"Text": "Jump"
+			},
+			"Key": "ADFE6026D89EE3E349C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "조작"
+			},
+			"Translation": {
+				"Text": "Controls"
+			},
+			"Key": "ADFE6026E1E1C2F949C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "조준 감도"
+			},
+			"Translation": {
+				"Text": "Aim Sensitivity"
+			},
+			"Key": "ADFE60264F68C3A249C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "조준 방식"
+			},
+			"Translation": {
+				"Text": "Aim Mode"
+			},
+			"Key": "ADFE602600F9E70749C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "종료"
+			},
+			"Translation": {
+				"Text": "Quit"
+			},
+			"Key": "C24AA36463AF997849C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "참가"
+			},
+			"Translation": {
+				"Text": "Join"
+			},
+			"Key": "28E90E856E46353E49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "참가"
+			},
+			"Translation": {
+				"Text": "Join"
+			},
+			"Key": "C24AA36473CC8EB349C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "참가 코드"
+			},
+			"Translation": {
+				"Text": "Join Code"
+			},
+			"Key": "C24AA3640835FC3D49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "취소"
+			},
+			"Translation": {
+				"Text": "Cancel"
+			},
+			"Key": "C24AA364915A9F6C49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "취소"
+			},
+			"Translation": {
+				"Text": "Cancel"
+			},
+			"Key": "C24AA364A14974CE49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "프레임 제한"
+			},
+			"Translation": {
+				"Text": "Frame Rate Limit"
+			},
+			"Key": "ADFE60261A4AE6EE49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "해상도"
+			},
+			"Translation": {
+				"Text": "Resolution"
+			},
+			"Key": "ADFE60267B270A0D49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "화면"
+			},
+			"Translation": {
+				"Text": "Display"
+			},
+			"Key": "ADFE6026C70AEF6749C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "화면 모드"
+			},
+			"Translation": {
+				"Text": "Display Mode"
+			},
+			"Key": "ADFE6026CE46C80C49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "효과음"
+			},
+			"Translation": {
+				"Text": "Sound Effects"
+			},
+			"Key": "ADFE6026CC5B326849C2E99ACB8BA6CD"
+		}
+	],
+	"Subnamespaces": [
+		{
+			"Namespace": "LuxInteraction",
+			"Children": [
+				{
+					"Source": {
+						"Text": "F  {0}"
+					},
+					"Translation": {
+						"Text": "F  {0}"
+					},
+					"Key": "Prompt"
+				},
+				{
+					"Source": {
+						"Text": "실험 관리"
+					},
+					"Translation": {
+						"Text": "Experiment Control"
+					},
+					"Key": "LobbyTerminal"
+				}
+			]
+		},
+		{
+			"Namespace": "LuxMenu",
+			"Children": [
+				{
+					"Source": {
+						"Text": "로그인 중..."
+					},
+					"Translation": {
+						"Text": "Signing in..."
+					},
+					"Key": "SearchSigningIn"
+				},
+				{
+					"Source": {
+						"Text": "로그인 중..."
+					},
+					"Translation": {
+						"Text": "Signing in..."
+					},
+					"Key": "SigningIn"
+				},
+				{
+					"Source": {
+						"Text": "로그인하지 못했습니다."
+					},
+					"Translation": {
+						"Text": "Sign-in failed."
+					},
+					"Key": "LoginFailed"
+				},
+				{
+					"Source": {
+						"Text": "로그인하지 못했습니다."
+					},
+					"Translation": {
+						"Text": "Sign-in failed."
+					},
+					"Key": "SearchLoginFailed"
+				},
+				{
+					"Source": {
+						"Text": "방 목록을 불러오지 못했습니다."
+					},
+					"Translation": {
+						"Text": "Could not load the room list."
+					},
+					"Key": "SearchFailed"
+				},
+				{
+					"Source": {
+						"Text": "방 목록을 불러올 수 없습니다."
+					},
+					"Translation": {
+						"Text": "The room list is unavailable."
+					},
+					"Key": "SearchUnavailable"
+				},
+				{
+					"Source": {
+						"Text": "방 생성 중..."
+					},
+					"Translation": {
+						"Text": "Creating room..."
+					},
+					"Key": "CreatingRoom"
+				},
+				{
+					"Source": {
+						"Text": "방에 참가하는 중..."
+					},
+					"Translation": {
+						"Text": "Joining room..."
+					},
+					"Key": "JoiningRoom"
+				},
+				{
+					"Source": {
+						"Text": "방에 참가하지 못했습니다. 방이 종료되었거나 가득 찼지 확인해 주세요."
+					},
+					"Translation": {
+						"Text": "Could not join the room. It may be closed or full."
+					},
+					"Key": "JoinFailed"
+				},
+				{
+					"Source": {
+						"Text": "방에서 나가지 못했습니다."
+					},
+					"Translation": {
+						"Text": "Could not leave the room."
+					},
+					"Key": "LeaveFailed"
+				},
+				{
+					"Source": {
+						"Text": "방을 만들 수 없습니다."
+					},
+					"Translation": {
+						"Text": "Cannot create a room."
+					},
+					"Key": "HostUnavailable"
+				},
+				{
+					"Source": {
+						"Text": "방을 만들지 못했습니다."
+					},
+					"Translation": {
+						"Text": "Could not create the room."
+					},
+					"Key": "HostFailed"
+				},
+				{
+					"Source": {
+						"Text": "방을 찾고 있습니다..."
+					},
+					"Translation": {
+						"Text": "Searching for rooms..."
+					},
+					"Key": "SearchingRooms"
+				},
+				{
+					"Source": {
+						"Text": "이름 없는 방"
+					},
+					"Translation": {
+						"Text": "Unnamed Room"
+					},
+					"Key": "UnnamedRoom"
+				},
+				{
+					"Source": {
+						"Text": "참가할 수 있는 방이 없습니다."
+					},
+					"Translation": {
+						"Text": "No rooms available."
+					},
+					"Key": "NoRooms"
+				},
+				{
+					"Source": {
+						"Text": "호스트만 전투를 시작할 수 있습니다."
+					},
+					"Translation": {
+						"Text": "Only the host can start combat."
+					},
+					"Key": "HostStartsCombat"
+				}
+			]
+		},
+		{
+			"Namespace": "UMG",
+			"Children": [
+				{
+					"Source": {
+						"Text": "Text Block"
+					},
+					"Translation": {
+						"Text": "Text Block"
+					},
+					"Key": "TextBlockDefaultValue"
+				}
+			]
+		}
+	]
+}

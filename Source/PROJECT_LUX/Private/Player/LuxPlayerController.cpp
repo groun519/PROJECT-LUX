@@ -4,6 +4,7 @@
 #include "EnhancedInputComponent.h"
 #include "Engine/World.h"
 #include "Framework/LuxSessionSubsystem.h"
+#include "Framework/LuxStoveSubsystem.h"
 #include "Interaction/LuxInteractable.h"
 #include "Player/LuxCharacter.h"
 #include "UI/LuxInGameMenuWidget.h"
@@ -18,6 +19,16 @@ ALuxPlayerController::ALuxPlayerController()
 void ALuxPlayerController::BeginPlayingState()
 {
 	Super::BeginPlayingState();
+
+	if (IsLocalController())
+	{
+		FString Nickname;
+		const ULuxStoveSubsystem* Stove = GetGameInstance()->GetSubsystem<ULuxStoveSubsystem>();
+		if (Stove && Stove->GetNickname(Nickname))
+		{
+			SetName(Nickname);
+		}
+	}
 
 	if (IsLocalController() && (!InGameMenu || !InGameMenu->IsInViewport()))
 	{

@@ -7,6 +7,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "Framework/LuxGameInstance.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimSequenceBase.h"
 #include "Engine/World.h"
@@ -762,6 +763,10 @@ void ALuxCharacter::Move(const FInputActionValue& Value)
 void ALuxCharacter::Look(const FInputActionValue& Value)
 {
 	const FVector2D LookAxis = Value.Get<FVector2D>();
-	AddControllerYawInput(LookAxis.X);
-	AddControllerPitchInput(LookAxis.Y);
+	const ULuxGameInstance* Settings = GetGameInstance<ULuxGameInstance>();
+	const float Sensitivity = Settings
+		? Settings->GetMouseSensitivity() * (IsAiming() ? Settings->GetAimSensitivity() : 1.0f)
+		: 1.0f;
+	AddControllerYawInput(LookAxis.X * Sensitivity);
+	AddControllerPitchInput(LookAxis.Y * Sensitivity);
 }
