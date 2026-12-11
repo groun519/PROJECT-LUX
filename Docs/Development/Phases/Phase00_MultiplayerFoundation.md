@@ -510,7 +510,7 @@ Phase 00-E는 위 Lobby를 나중에 연결할 수 있는 UI 독립 Session Back
 - Client join 성공
 - 두 플레이어 Spawn/Possess 성공
 - Destroy 성공
-- NAME_GameSession 하드코딩 의존 없음
+- 플레이어 등록과 인원 집계가 엔진 세션 경로와 일치
 - Character/GameMode에 Session 로직이 섞이지 않음
 - Session Backend가 특정 Main Menu/Lobby UI에 종속되지 않음
 - Steam 원격 Host/Join이 개발용 경로에서 동작
@@ -523,7 +523,7 @@ Session Backend:
 - `ULuxSessionSubsystem`이 현재 World의 Online Subsystem과 Session Interface를 소유하도록 구현
 - Create / Find / 특정 Search Result Join / Destroy를 비동기 완료 Delegate와 함께 Blueprint 호출 가능 API로 제공
 - 검색 결과는 Session ID, Host 이름, Ping, 현재/최대 인원, LAN 여부만 담은 프로젝트용 `FLuxSessionSearchResult`로 노출
-- 각 Create/Join 요청에서 `LuxSession_<runtime GUID>` 형식의 로컬 Session 이름을 생성하고 `NAME_GameSession`에 의존하지 않음
+- 당시에는 각 Create/Join 요청에서 `LuxSession_<runtime GUID>` 형식의 로컬 Session 이름을 생성함. 이후 엔진의 플레이어 등록 경로와 일치하도록 `NAME_GameSession`으로 변경함.
 - 기존 Active Session이 있으면 Destroy 완료 후 대기 중인 Create/Join을 이어가도록 Session 수명 순서를 보장
 - Host는 Create 성공 후 설정된 기본 Map에 `?listen` Server Travel, Client는 Join 성공 후 Resolve된 주소로 Client Travel
 - LAN과 Online 설정이 동일 API를 사용하며 Online 모드에서는 Presence/Lobby 기반 Session 설정 사용
@@ -720,8 +720,7 @@ Online Subsystem 인터페이스를 사용한다.
 - UI와 독립적인 API로 작성한다.
 - Phase 00에서는 개발용 Console/Exec 진입점을 허용한다.
 - 후속 Lobby UI는 같은 API를 호출한다.
-- 하드코딩된 NAME_GameSession에 전체 로직을 의존하지 않는다.
-- Runtime에서 생성한 ActiveSessionName을 Subsystem이 보관한다.
+- 엔진의 플레이어 등록과 인원 집계를 위해 `NAME_GameSession`을 사용하고, ActiveSessionName은 Subsystem이 보관한다.
 
 테스트 우선순위:
 

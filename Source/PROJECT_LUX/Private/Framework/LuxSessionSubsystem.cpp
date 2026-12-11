@@ -210,7 +210,7 @@ bool ULuxSessionSubsystem::CreateSession(int32 MaxPlayers, bool bIsLAN, FString 
 
 bool ULuxSessionSubsystem::BeginCreateSession(int32 MaxPlayers, bool bIsLAN, const FString& RoomName, FName ListenMap)
 {
-	ActiveSessionName = MakeRuntimeSessionName();
+	ActiveSessionName = NAME_GameSession;
 	State->ActiveRoomName = RoomName;
 	State->ListenMap = ListenMap;
 
@@ -370,6 +370,7 @@ void ULuxSessionSubsystem::HandleFindSessionsComplete(bool bWasSuccessful)
 			Result.ResultIndex = SearchResults.Num() - 1;
 			Result.SessionId = RawResult.GetSessionIdStr();
 			Result.OwningUserName = RawResult.Session.OwningUserName;
+			RawResult.Session.SessionSettings.Get(GLuxRoomName, Result.RoomName);
 			Result.PingMs = RawResult.PingInMs;
 			Result.MaxPlayers = RawResult.Session.SessionSettings.NumPublicConnections;
 			Result.CurrentPlayers = FMath::Max(0, Result.MaxPlayers - RawResult.Session.NumOpenPublicConnections);
@@ -420,7 +421,7 @@ bool ULuxSessionSubsystem::BeginJoinSession(int32 SearchResultIndex)
 		return false;
 	}
 
-	ActiveSessionName = MakeRuntimeSessionName();
+	ActiveSessionName = NAME_GameSession;
 	State->ActiveRoomName.Reset();
 	State->SessionSearch->SearchResults[RawIndex].Session.SessionSettings.Get(GLuxRoomName, State->ActiveRoomName);
 	TWeakObjectPtr<ULuxSessionSubsystem> WeakThis(this);
@@ -475,8 +476,15 @@ void ULuxSessionSubsystem::HandleJoinSessionComplete(FName SessionName, bool bWa
 	}
 
 	UE_LOG(LogLuxSession, Error, TEXT("JoinSession failed for [%s]."), *SessionName.ToString());
-	ActiveSessionName = NAME_None;
-	State->ActiveRoomName.Reset();
+	if (State->SessionInterface->GetNamedSession(SessionName))
+	{
+		DestroySession();
+	}
+	else
+	{
+		ActiveSessionName = NAME_None;
+		State->ActiveRoomName.Reset();
+	}
 	OnJoinSessionComplete.Broadcast(false, SessionName);
 }
 
@@ -630,10 +638,4 @@ void ULuxSessionSubsystem::ClearOnlineDelegates()
 	{
 		State->SessionInterface->ClearOnDestroySessionCompleteDelegate_Handle(State->DestroySessionCompleteHandle);
 	}
-}
-
-FName ULuxSessionSubsystem::MakeRuntimeSessionName() const
-{
-	const FString Suffix = FGuid::NewGuid().ToString(EGuidFormats::Digits).Left(12);
-	return FName(*FString::Printf(TEXT("LuxSession_%s"), *Suffix));
 }

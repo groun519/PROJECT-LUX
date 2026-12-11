@@ -8,8 +8,10 @@ class UButton;
 class UEditableTextBox;
 class ULuxSessionSubsystem;
 class ULuxSettingsWidget;
+class ULuxRoomEntryWidget;
 class UTextBlock;
 class UWidgetSwitcher;
+class UVerticalBox;
 
 UCLASS(Abstract)
 class PROJECT_LUX_API ULuxMainMenuWidget : public UUserWidget
@@ -35,6 +37,10 @@ private:
 	UFUNCTION() void OnHostComplete(bool bWasSuccessful, FName SessionName);
 	UFUNCTION() void OnLoginComplete(bool bWasSuccessful);
 	UFUNCTION() void OnLeaveComplete(bool bWasSuccessful, FName SessionName);
+	UFUNCTION() void RefreshRooms();
+	UFUNCTION() void OnFindRoomsComplete(bool bWasSuccessful, int32 ResultCount);
+	UFUNCTION() void OnJoinRoomComplete(bool bWasSuccessful, FName SessionName);
+	void JoinRoom(int32 ResultIndex);
 	void ShowLobby();
 
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UWidgetSwitcher> MenuNavigation;
@@ -55,9 +61,16 @@ private:
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UTextBlock> LobbyStatusText;
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UButton> LeaveLobbyButton;
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UButton> StartCombatTestButton;
+	UPROPERTY(meta = (BindWidget)) TObjectPtr<UButton> RefreshRoomsButton;
+	UPROPERTY(meta = (BindWidget)) TObjectPtr<UVerticalBox> RoomList;
+	UPROPERTY(meta = (BindWidget)) TObjectPtr<UTextBlock> RoomListStatus;
+	UPROPERTY(EditDefaultsOnly, Category = "Rooms") TSubclassOf<ULuxRoomEntryWidget> RoomEntryClass;
 	UPROPERTY(EditDefaultsOnly, Category = "Test", meta = (AllowPrivateAccess = "true")) TSoftObjectPtr<UWorld> CombatTestMap;
 
 	UPROPERTY(Transient) TObjectPtr<ULuxSessionSubsystem> SessionSubsystem;
 	bool bLeavingLobby = false;
 	bool bHostingAfterLogin = false;
+	bool bSearchingAfterLogin = false;
+	bool bSearchingRooms = false;
+	bool bJoiningRoom = false;
 };

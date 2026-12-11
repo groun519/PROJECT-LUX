@@ -21,6 +21,9 @@ struct PROJECT_LUX_API FLuxSessionSearchResult
 	FString OwningUserName;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Session")
+	FString RoomName;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Session")
 	int32 PingMs = 0;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Session")
@@ -134,7 +137,6 @@ private:
 	void HandleJoinSessionComplete(FName SessionName, bool bWasSuccessful);
 	void HandleDestroySessionComplete(FName SessionName, bool bWasSuccessful);
 	void ClearOnlineDelegates();
-	FName MakeRuntimeSessionName() const;
 
 	TSharedPtr<FLuxSessionSubsystemState> State;
 	FName ActiveSessionName = NAME_None;
