@@ -18,6 +18,9 @@ public:
 	virtual void Interact_Implementation(ALuxPlayerController* Player) override;
 
 private:
+	UPROPERTY(EditInstanceOnly, Category = "Terminal")
+	bool bStartsCombat = false;
+
 	UPROPERTY(VisibleAnywhere, Category = "Terminal")
 	TObjectPtr<UStaticMeshComponent> TerminalMesh;
 };

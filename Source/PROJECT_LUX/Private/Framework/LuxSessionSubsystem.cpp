@@ -42,7 +42,7 @@ struct FLuxSessionSubsystemState
 	FString PendingRoomName;
 	FName PendingListenMap = NAME_None;
 	FString ActiveRoomName;
-	FName ListenMap = NAME_None;
+	FString ListenURL;
 	int32 PendingSearchResultIndex = INDEX_NONE;
 	bool bOperationInProgress = false;
 };
@@ -212,7 +212,7 @@ bool ULuxSessionSubsystem::BeginCreateSession(int32 MaxPlayers, bool bIsLAN, con
 {
 	ActiveSessionName = NAME_GameSession;
 	State->ActiveRoomName = RoomName;
-	State->ListenMap = ListenMap;
+	State->ListenURL = ListenMap.ToString() + TEXT("?listen?-game?MaxPlayers=") + FString::FromInt(MaxPlayers);
 
 	FOnlineSessionSettings SessionSettings;
 	SessionSettings.bIsLANMatch = bIsLAN;
@@ -266,7 +266,7 @@ bool ULuxSessionSubsystem::BeginCreateSession(int32 MaxPlayers, bool bIsLAN, con
 	const FName FailedSessionName = ActiveSessionName;
 	ActiveSessionName = NAME_None;
 	State->ActiveRoomName.Reset();
-	State->ListenMap = NAME_None;
+	State->ListenURL.Reset();
 	OnCreateSessionComplete.Broadcast(false, FailedSessionName);
 	return false;
 }
@@ -282,24 +282,22 @@ void ULuxSessionSubsystem::HandleCreateSessionComplete(FName SessionName, bool b
 		UE_LOG(LogLuxSession, Error, TEXT("CreateSession failed for [%s]."), *SessionName.ToString());
 		ActiveSessionName = NAME_None;
 		State->ActiveRoomName.Reset();
-		State->ListenMap = NAME_None;
+		State->ListenURL.Reset();
 		OnCreateSessionComplete.Broadcast(false, SessionName);
 		return;
 	}
 
 	UE_LOG(LogLuxSession, Display, TEXT("Created session [%s]."), *SessionName.ToString());
 	UWorld* World = GetWorld();
-	// Keep the current listen port while allowing the destination map to choose its GameMode.
-	const FString TravelURL = State->ListenMap.ToString() + TEXT("?listen?-game");
-	if (!World || !World->ServerTravel(TravelURL))
+	if (!World || !World->ServerTravel(State->ListenURL))
 	{
-		UE_LOG(LogLuxSession, Error, TEXT("Created session but Listen Travel to [%s] failed."), *TravelURL);
+		UE_LOG(LogLuxSession, Error, TEXT("Created session but Listen Travel to [%s] failed."), *State->ListenURL);
 		DestroySession();
 		OnCreateSessionComplete.Broadcast(false, SessionName);
 		return;
 	}
 
-	UE_LOG(LogLuxSession, Display, TEXT("Host Listen Travel to [%s]."), *TravelURL);
+	UE_LOG(LogLuxSession, Display, TEXT("Host Listen Travel to [%s]."), *State->ListenURL);
 	OnCreateSessionComplete.Broadcast(true, SessionName);
 }
 
@@ -490,6 +488,41 @@ void ULuxSessionSubsystem::HandleJoinSessionComplete(FName SessionName, bool bWa
 	OnJoinSessionComplete.Broadcast(false, SessionName);
 }
 
+bool ULuxSessionSubsystem::TravelToRoomMap(const TSoftObjectPtr<UWorld>& Map, bool bOpen)
+{
+	UWorld* World = GetWorld();
+	if (!World || World->GetNetMode() != NM_ListenServer || Map.IsNull() || World->IsInSeamlessTravel() || !World->NextURL.IsEmpty())
+	{
+		return false;
+	}
+
+	// Keep the existing connections when switching maps inside an active room.
+	if (!World->ServerTravel(Map.ToSoftObjectPath().GetLongPackageName() + TEXT("?listen?-game?SeamlessTravel")))
+	{
+		return false;
+	}
+	SetRoomOpen(bOpen);
+	return true;
+}
+
+void ULuxSessionSubsystem::SetRoomOpen(bool bOpen)
+{
+	if (!HasActiveSession() || GetWorld()->GetNetMode() != NM_ListenServer)
+	{
+		return;
+	}
+	const FOnlineSessionSettings* Settings = State->SessionInterface->GetSessionSettings(ActiveSessionName);
+	if (Settings && Settings->bShouldAdvertise != bOpen)
+	{
+		FOnlineSessionSettings Updated = *Settings;
+		Updated.bShouldAdvertise = bOpen;
+		Updated.bAllowJoinInProgress = bOpen;
+		Updated.bAllowInvites = bOpen;
+		Updated.bAllowJoinViaPresence = bOpen && !Updated.bIsLANMatch;
+		State->SessionInterface->UpdateSession(ActiveSessionName, Updated, true);
+	}
+}
+
 bool ULuxSessionSubsystem::DestroySession()
 {
 	if (!State || !State->SessionInterface.IsValid() || State->bOperationInProgress)
@@ -504,7 +537,7 @@ bool ULuxSessionSubsystem::DestroySession()
 		const FName PreviousSessionName = ActiveSessionName;
 		ActiveSessionName = NAME_None;
 		State->ActiveRoomName.Reset();
-		State->ListenMap = NAME_None;
+		State->ListenURL.Reset();
 		OnDestroySessionComplete.Broadcast(true, PreviousSessionName);
 		return true;
 	}
@@ -562,7 +595,7 @@ void ULuxSessionSubsystem::HandleDestroySessionComplete(FName SessionName, bool 
 	{
 		ActiveSessionName = NAME_None;
 		State->ActiveRoomName.Reset();
-		State->ListenMap = NAME_None;
+		State->ListenURL.Reset();
 		bWasSuccessful = true;
 	}
 

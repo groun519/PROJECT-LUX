@@ -9,6 +9,7 @@ class UEditableTextBox;
 class ULuxSessionSubsystem;
 class ULuxSettingsWidget;
 class ULuxRoomEntryWidget;
+class ULuxRoomOptions;
 class UTextBlock;
 class UWidgetSwitcher;
 class UVerticalBox;
@@ -51,6 +52,7 @@ private:
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UButton> SettingsButton;
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UButton> ExitButton;
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UEditableTextBox> RoomNameInput;
+	UPROPERTY(meta = (BindWidget)) TObjectPtr<ULuxRoomOptions> RoomOptions;
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UButton> ConfirmCreateButton;
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UTextBlock> HostStatusText;
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UButton> RefreshRoomsButton;
@@ -60,7 +62,7 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "Rooms", meta = (AllowPrivateAccess = "true")) TSoftObjectPtr<UWorld> LobbyMap;
 
 	UPROPERTY(Transient) TObjectPtr<ULuxSessionSubsystem> SessionSubsystem;
-	bool bHostingAfterLogin = false;
+	bool bHostPending = false;
 	bool bSearchingAfterLogin = false;
 	bool bSearchingRooms = false;
 	bool bJoiningRoom = false;

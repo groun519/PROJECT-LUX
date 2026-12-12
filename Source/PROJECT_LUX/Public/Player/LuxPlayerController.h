@@ -22,7 +22,8 @@ public:
 	virtual void PlayerTick(float DeltaSeconds) override;
 	virtual void SetupInputComponent() override;
 	void CloseInGameMenu();
-	void OpenLobbyTerminal();
+	void OpenLobbyTerminal(bool bStartCombat);
+	void ShowMatchResult();
 
 	UFUNCTION(Exec)
 	void LuxSessionCreate(int32 MaxPlayers = 6, bool bIsLAN = true);
@@ -47,7 +48,6 @@ public:
 
 private:
 	void OpenInGameMenu();
-	void ShowInGameMenu(bool bFromLobbyTerminal);
 	void UpdateInteractionFocus();
 	void Interact();
 	ULuxSessionSubsystem* GetLuxSessionSubsystem() const;

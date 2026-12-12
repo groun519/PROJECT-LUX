@@ -7,10 +7,12 @@
 #include "Components/WidgetSwitcher.h"
 #include "Engine/World.h"
 #include "Framework/LuxSessionSubsystem.h"
+#include "Framework/LuxStoveSubsystem.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "OnlineSubsystemNames.h"
 #include "UI/LuxSettingsWidget.h"
 #include "UI/LuxRoomEntryWidget.h"
+#include "UI/LuxRoomOptions.h"
 
 void ULuxMainMenuWidget::NativeOnInitialized()
 {
@@ -71,6 +73,15 @@ void ULuxMainMenuWidget::OpenCreateRoom()
 {
 	bSearchingAfterLogin = false;
 	RoomPages->SetActiveWidgetIndex(1);
+	FString Nickname;
+	const auto* Stove = GetGameInstance()->GetSubsystem<ULuxStoveSubsystem>();
+	if (RoomNameInput->GetText().IsEmpty() && Stove && Stove->GetNickname(Nickname))
+	{
+		RoomNameInput->SetText(FText::FromString(Nickname));
+	}
+	OnRoomNameChanged(RoomNameInput->GetText());
+	HostStatusText->SetText(FText::GetEmpty());
+	RoomOptions->LoadOptions(false);
 }
 
 void ULuxMainMenuWidget::OpenPrivateRoom()
@@ -119,20 +130,28 @@ void ULuxMainMenuWidget::HostRoom()
 
 	ConfirmCreateButton->SetIsEnabled(false);
 	RoomNameInput->SetIsEnabled(false);
+	RoomOptions->SetIsEnabled(false);
 	CancelCreateButton->SetIsEnabled(false);
 	MenuNavigation->SetIsEnabled(false);
 	if (SessionSubsystem->GetOnlineSubsystemName() == EOS_SUBSYSTEM && !SessionSubsystem->IsLoggedIn())
 	{
-		bHostingAfterLogin = true;
+		bHostPending = true;
 		HostStatusText->SetText(NSLOCTEXT("LuxMenu", "SigningIn", "\ub85c\uadf8\uc778 \uc911..."));
-		if (!SessionSubsystem->IsOperationInProgress() && !SessionSubsystem->LoginEOS() && bHostingAfterLogin)
+		if (!SessionSubsystem->IsOperationInProgress() && !SessionSubsystem->LoginEOS() && bHostPending)
 		{
 			OnLoginComplete(false);
 		}
 		return;
 	}
 	HostStatusText->SetText(NSLOCTEXT("LuxMenu", "CreatingRoom", "\ubc29 \uc0dd\uc131 \uc911..."));
+	if (bSearchingRooms)
+	{
+		bHostPending = true;
+		return;
+	}
 	const FName ListenMap(*LobbyMap.ToSoftObjectPath().GetLongPackageName());
+	SessionSubsystem->Deathmatch = RoomOptions->ReadOptions();
+	SessionSubsystem->bAllowJoinInProgress = RoomOptions->AllowsJoin();
 	const bool bIsLAN = SessionSubsystem->GetOnlineSubsystemName() == NULL_SUBSYSTEM;
 	if (!SessionSubsystem->CreateSession(6, bIsLAN, RoomName, ListenMap))
 	{
@@ -156,11 +175,11 @@ void ULuxMainMenuWidget::OnLoginComplete(bool bWasSuccessful)
 		}
 		return;
 	}
-	if (!bHostingAfterLogin)
+	if (!bHostPending)
 	{
 		return;
 	}
-	bHostingAfterLogin = false;
+	bHostPending = false;
 	if (bWasSuccessful)
 	{
 		HostRoom();
@@ -214,6 +233,12 @@ void ULuxMainMenuWidget::OnFindRoomsComplete(bool bWasSuccessful, int32 ResultCo
 	}
 	bSearchingRooms = false;
 	RefreshRoomsButton->SetIsEnabled(true);
+	if (bHostPending)
+	{
+		bHostPending = false;
+		HostRoom();
+		return;
+	}
 	if (!bWasSuccessful || !RoomEntryClass)
 	{
 		RoomListStatus->SetText(NSLOCTEXT("LuxMenu", "SearchFailed", "\ubc29 \ubaa9\ub85d\uc744 \ubd88\ub7ec\uc624\uc9c0 \ubabb\ud588\uc2b5\ub2c8\ub2e4."));
@@ -275,6 +300,7 @@ void ULuxMainMenuWidget::OnHostComplete(bool bWasSuccessful, FName SessionName)
 		MenuNavigation->SetIsEnabled(true);
 		CancelCreateButton->SetIsEnabled(true);
 		RoomNameInput->SetIsEnabled(true);
+		RoomOptions->SetIsEnabled(true);
 		OnRoomNameChanged(RoomNameInput->GetText());
 		HostStatusText->SetText(NSLOCTEXT("LuxMenu", "HostFailed", "\ubc29\uc744 \ub9cc\ub4e4\uc9c0 \ubabb\ud588\uc2b5\ub2c8\ub2e4."));
 	}

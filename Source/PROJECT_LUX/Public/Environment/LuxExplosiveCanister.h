@@ -18,6 +18,8 @@ public:
 	virtual float TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent, AController* EventInstigator, AActor* DamageCauser) override;
 
 private:
+	void TryRespawn();
+
 	UFUNCTION()
 	void OnRep_Exploded();
 

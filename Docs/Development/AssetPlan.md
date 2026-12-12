@@ -409,11 +409,13 @@ Phase 01 사용 목적:
 
 아래 후보는 지금 프로젝트에 전부 추가하지 않는다. 해당 Phase에 도달했을 때 검증한다.
 
-## 로컬 환경 에셋 시험
+## 로비와 데스매치 환경 에셋
 
-- **Military Training Facility**: `/Game/MilitaryFiringRange/`. 별도 UE 5.9 연결 프로젝트에서 원본 구조를 유지해 복사한 사격장 및 배관·환기구 환경 에셋. 시설 구조와 산업 구역 후보이며 Skeleton은 해당 없음. 에디터 로드와 시각·성능 검증은 대기 중이다.
-- **Safe House**: `/Game/Safe_House/`. 로컬에 설치된 환경 및 소품 에셋. 정비·보관 구역 후보이며 Skeleton은 해당 없음. 에디터 로드와 시각·성능 검증은 대기 중이다.
-- 두 외부 에셋 경로는 Git에서 제외하며, 최종 채택 여부는 검증 후 결정한다.
+- **Big Star Station**의 `/Game/BigStarStation/`은 벽, 바닥, 천장, 계단과 시설 장비에 사용한다.
+- **Military Training Facility**의 `/Game/MilitaryFiringRange/`는 로비 구조, 기둥, 난간, 셔터와 배관에 사용한다.
+- **Safe House**의 `/Game/Safe_House/`는 접수대 주변과 온실, 정비실, 보관실의 가구 및 설비에 사용한다.
+- 세 팩 모두 환경용 Static Mesh로 Skeleton이 필요 없다. 원본은 Git에서 제외한다. 다른 워크트리에서도 세 경로를 그대로 갖춰야 한다.
+- UE 5.9에서 `L_Lobby`와 `L_CombatTest`, `L_CombatTest_Medium`, `L_CombatTest_Large`를 로드하고 렌더링 및 PIE 이동을 확인했다. 별도 PC 성능 검증은 남아 있다.
 
 | 에셋 | 예상 Phase | 목적 | 현재 판단 |
 |---|---:|---|---|

@@ -12,13 +12,15 @@ ALuxLobbyTerminal::ALuxLobbyTerminal()
 
 FText ALuxLobbyTerminal::GetInteractionLabel_Implementation() const
 {
-	return NSLOCTEXT("LuxInteraction", "LobbyTerminal", "\uc2e4\ud5d8 \uad00\ub9ac");
+	return bStartsCombat
+		? NSLOCTEXT("LuxInteraction", "LabDoor", "전투 시작")
+		: NSLOCTEXT("LuxInteraction", "LobbyTerminal", "실험 관리");
 }
 
 void ALuxLobbyTerminal::Interact_Implementation(ALuxPlayerController* Player)
 {
 	if (Player && Player->IsLocalController())
 	{
-		Player->OpenLobbyTerminal();
+		Player->OpenLobbyTerminal(bStartsCombat);
 	}
 }
