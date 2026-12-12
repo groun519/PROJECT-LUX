@@ -19,8 +19,11 @@ public class PROJECT_LUX : ModuleRules
 		{
 			"CascadeRuntime",
 			"EnhancedInput",
+			"FieldNotification",
+			"GameplayTags",
 			"InputCore",
 			"Niagara",
+			"Slate",
 			"SlateCore",
 			"OnlineBase",
 			"OnlineSubsystem",

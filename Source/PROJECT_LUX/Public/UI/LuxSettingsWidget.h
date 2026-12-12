@@ -6,7 +6,11 @@
 #include "LuxSettingsWidget.generated.h"
 
 class UButton;
+class UCanvasPanel;
+class UEnhancedInputUserSettings;
+class UTextBlock;
 class UWidgetSwitcher;
+struct FGameplayTagContainer;
 
 UCLASS(Abstract)
 class PROJECT_LUX_API ULuxSettingsWidget : public UUserWidget
@@ -19,6 +23,10 @@ protected:
 private:
 	void SelectPage(int32 PageIndex);
 	void UpdateOptionLanguage(bool bEnglish);
+	void RefreshKeyBindings();
+	void OnKeyBindingChanged(UObject* Sender, UE::FieldNotification::FFieldId Field);
+	void SaveKeyBindings(const FGameplayTagContainer& Failure);
+	UFUNCTION() void ResetKeyBindings();
 	UFUNCTION() void ShowDisplay();
 	UFUNCTION() void ShowAudio();
 	UFUNCTION() void ShowControls();
@@ -35,4 +43,10 @@ private:
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UButton> GameButton;
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UButton> BackButton;
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UButton> CloseButton;
+	UPROPERTY(meta = (BindWidget)) TObjectPtr<UCanvasPanel> ControlsPage;
+	UPROPERTY(meta = (BindWidget)) TObjectPtr<UButton> ResetDefaultsButton;
+	UPROPERTY(meta = (BindWidget)) TObjectPtr<UTextBlock> BindingStatus;
+
+	UPROPERTY(Transient) TObjectPtr<UEnhancedInputUserSettings> InputSettings;
+	bool bRefreshingKeys = false;
 };

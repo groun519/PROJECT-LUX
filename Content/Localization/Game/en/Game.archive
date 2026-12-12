@@ -58,12 +58,12 @@
 		},
 		{
 			"Source": {
-				"Text": "기본값 복원"
+				"Text": "달리기"
 			},
 			"Translation": {
-				"Text": "Restore Defaults"
+				"Text": "Sprint"
 			},
-			"Key": "ADFE6026C9263F3949C2E99ACB8BA6CD"
+			"Key": "ADFE60263F62ABF149C2E99ACB8BA6CD"
 		},
 		{
 			"Source": {
@@ -82,6 +82,15 @@
 				"Text": "Back"
 			},
 			"Key": "C24AA364BD7ECC2149C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "뒤로 이동"
+			},
+			"Translation": {
+				"Text": "Move Backward"
+			},
+			"Key": "ADFE60265586479449C2E99ACB8BA6CD"
 		},
 		{
 			"Source": {
@@ -127,6 +136,15 @@
 				"Text": "Motion Blur"
 			},
 			"Key": "ADFE602635C463DD49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "발사"
+			},
+			"Translation": {
+				"Text": "Fire"
+			},
+			"Key": "ADFE602677C249B549C2E99ACB8BA6CD"
 		},
 		{
 			"Source": {
@@ -202,6 +220,15 @@
 		},
 		{
 			"Source": {
+				"Text": "상호작용"
+			},
+			"Translation": {
+				"Text": "Interact"
+			},
+			"Key": "ADFE60262B253F2749C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
 				"Text": "새로고침"
 			},
 			"Translation": {
@@ -270,7 +297,7 @@
 			"Translation": {
 				"Text": "Crouch"
 			},
-			"Key": "ADFE6026F956C1ED49C2E99ACB8BA6CD"
+			"Key": "ADFE6026932516F749C2E99ACB8BA6CD"
 		},
 		{
 			"Source": {
@@ -283,12 +310,39 @@
 		},
 		{
 			"Source": {
+				"Text": "앞으로 이동"
+			},
+			"Translation": {
+				"Text": "Move Forward"
+			},
+			"Key": "ADFE602603B4977349C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
 				"Text": "언어"
 			},
 			"Translation": {
 				"Text": "Language"
 			},
 			"Key": "ADFE60265BE6195E49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "오른쪽 이동"
+			},
+			"Translation": {
+				"Text": "Move Right"
+			},
+			"Key": "ADFE60261621E41E49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "왼쪽 이동"
+			},
+			"Translation": {
+				"Text": "Move Left"
+			},
+			"Key": "ADFE60269E60DFA549C2E99ACB8BA6CD"
 		},
 		{
 			"Source": {
@@ -310,15 +364,6 @@
 		},
 		{
 			"Source": {
-				"Text": "이동"
-			},
-			"Translation": {
-				"Text": "Move"
-			},
-			"Key": "ADFE6026CF6AF3D249C2E99ACB8BA6CD"
-		},
-		{
-			"Source": {
 				"Text": "인원"
 			},
 			"Translation": {
@@ -334,6 +379,15 @@
 				"Text": "Subtitles"
 			},
 			"Key": "ADFE6026907F856549C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "재장전"
+			},
+			"Translation": {
+				"Text": "Reload"
+			},
+			"Key": "ADFE6026BAFB5D6749C2E99ACB8BA6CD"
 		},
 		{
 			"Source": {
@@ -360,7 +414,7 @@
 			"Translation": {
 				"Text": "Jump"
 			},
-			"Key": "ADFE6026D89EE3E349C2E99ACB8BA6CD"
+			"Key": "ADFE6026A61C7AFE49C2E99ACB8BA6CD"
 		},
 		{
 			"Source": {
@@ -370,6 +424,15 @@
 				"Text": "Controls"
 			},
 			"Key": "ADFE6026E1E1C2F949C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "조준"
+			},
+			"Translation": {
+				"Text": "Aim"
+			},
+			"Key": "ADFE60262D40425249C2E99ACB8BA6CD"
 		},
 		{
 			"Source": {
@@ -445,6 +508,114 @@
 		},
 		{
 			"Source": {
+				"Text": "키 입력…"
+			},
+			"Translation": {
+				"Text": "Press a key…"
+			},
+			"Key": "ADFE60260B862D7ED62998522AD98DC5"
+		},
+		{
+			"Source": {
+				"Text": "키 입력…"
+			},
+			"Translation": {
+				"Text": "Press a key…"
+			},
+			"Key": "ADFE60260CE4D750D62998522AD98DC5"
+		},
+		{
+			"Source": {
+				"Text": "키 입력…"
+			},
+			"Translation": {
+				"Text": "Press a key…"
+			},
+			"Key": "ADFE60264463111ED62998522AD98DC5"
+		},
+		{
+			"Source": {
+				"Text": "키 입력…"
+			},
+			"Translation": {
+				"Text": "Press a key…"
+			},
+			"Key": "ADFE60265936A11FD62998522AD98DC5"
+		},
+		{
+			"Source": {
+				"Text": "키 입력…"
+			},
+			"Translation": {
+				"Text": "Press a key…"
+			},
+			"Key": "ADFE60265975528AD62998522AD98DC5"
+		},
+		{
+			"Source": {
+				"Text": "키 입력…"
+			},
+			"Translation": {
+				"Text": "Press a key…"
+			},
+			"Key": "ADFE6026675F69DCD62998522AD98DC5"
+		},
+		{
+			"Source": {
+				"Text": "키 입력…"
+			},
+			"Translation": {
+				"Text": "Press a key…"
+			},
+			"Key": "ADFE60267021E182D62998522AD98DC5"
+		},
+		{
+			"Source": {
+				"Text": "키 입력…"
+			},
+			"Translation": {
+				"Text": "Press a key…"
+			},
+			"Key": "ADFE6026A4AA0FCED62998522AD98DC5"
+		},
+		{
+			"Source": {
+				"Text": "키 입력…"
+			},
+			"Translation": {
+				"Text": "Press a key…"
+			},
+			"Key": "ADFE6026BDF0C335D62998522AD98DC5"
+		},
+		{
+			"Source": {
+				"Text": "키 입력…"
+			},
+			"Translation": {
+				"Text": "Press a key…"
+			},
+			"Key": "ADFE6026E5B6B33AD62998522AD98DC5"
+		},
+		{
+			"Source": {
+				"Text": "키 입력…"
+			},
+			"Translation": {
+				"Text": "Press a key…"
+			},
+			"Key": "ADFE6026F7ABB8B2D62998522AD98DC5"
+		},
+		{
+			"Source": {
+				"Text": "키 초기화"
+			},
+			"Translation": {
+				"Text": "Reset Keys"
+			},
+			"Key": "ADFE6026C9263F3949C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
 				"Text": "프레임 제한"
 			},
 			"Translation": {
@@ -491,14 +662,46 @@
 	],
 	"Subnamespaces": [
 		{
+			"Namespace": "LuxControls",
+			"Children": [
+				{
+					"Source": {
+						"Text": "사용할 수 없는 키입니다."
+					},
+					"Translation": {
+						"Text": "This key is reserved."
+					},
+					"Key": "Reserved"
+				},
+				{
+					"Source": {
+						"Text": "이미 사용 중인 키입니다."
+					},
+					"Translation": {
+						"Text": "This key is already in use."
+					},
+					"Key": "Conflict"
+				},
+				{
+					"Source": {
+						"Text": "키 설정을 변경할 수 없습니다."
+					},
+					"Translation": {
+						"Text": "Could not change key bindings."
+					},
+					"Key": "Failed"
+				}
+			]
+		},
+		{
 			"Namespace": "LuxInteraction",
 			"Children": [
 				{
 					"Source": {
-						"Text": "F  {0}"
+						"Text": "{0}  {1}"
 					},
 					"Translation": {
-						"Text": "F  {0}"
+						"Text": "{0}  {1}"
 					},
 					"Key": "Prompt"
 				},

@@ -45,7 +45,7 @@ void ULuxInGameMenuWidget::NativeDestruct()
 	Super::NativeDestruct();
 }
 
-FReply ULuxInGameMenuWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& KeyEvent)
+FReply ULuxInGameMenuWidget::NativeOnKeyDown(const FGeometry& Geometry, const FKeyEvent& KeyEvent)
 {
 	if (KeyEvent.GetKey() == EKeys::Escape)
 	{
@@ -60,7 +60,7 @@ FReply ULuxInGameMenuWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, c
 		}
 		return FReply::Handled();
 	}
-	return Super::NativeOnPreviewKeyDown(Geometry, KeyEvent);
+	return Super::NativeOnKeyDown(Geometry, KeyEvent);
 }
 
 void ULuxInGameMenuWidget::Resume()

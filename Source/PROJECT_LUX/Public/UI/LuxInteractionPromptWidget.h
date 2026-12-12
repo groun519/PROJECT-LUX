@@ -12,7 +12,7 @@ class PROJECT_LUX_API ULuxInteractionPromptWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	void SetInteractionLabel(const FText& Label);
+	void SetInteractionLabel(const FText& Label, const FText& Key);
 
 private:
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UTextBlock> PromptText;

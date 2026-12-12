@@ -2,6 +2,7 @@
 
 #include "Debug/LuxCheatManager.h"
 #include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
 #include "Engine/World.h"
 #include "Framework/LuxSessionSubsystem.h"
 #include "Framework/LuxStoveSubsystem.h"
@@ -130,7 +131,10 @@ void ALuxPlayerController::UpdateInteractionFocus()
 	{
 		if (Target)
 		{
-			InteractionPrompt->SetInteractionLabel(ILuxInteractable::Execute_GetInteractionLabel(Target));
+			const auto* Input = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer());
+			const TArray<FKey> Keys = Input ? Input->QueryKeysMappedToAction(InteractAction) : TArray<FKey>();
+			InteractionPrompt->SetInteractionLabel(ILuxInteractable::Execute_GetInteractionLabel(Target),
+				Keys.IsEmpty() ? FText::GetEmpty() : Keys[0].GetDisplayName());
 		}
 		InteractionPrompt->SetVisibility(Target ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 	}

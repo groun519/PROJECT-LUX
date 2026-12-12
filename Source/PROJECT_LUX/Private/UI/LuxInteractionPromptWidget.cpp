@@ -2,7 +2,7 @@
 
 #include "Components/TextBlock.h"
 
-void ULuxInteractionPromptWidget::SetInteractionLabel(const FText& Label)
+void ULuxInteractionPromptWidget::SetInteractionLabel(const FText& Label, const FText& Key)
 {
-	PromptText->SetText(FText::Format(NSLOCTEXT("LuxInteraction", "Prompt", "F  {0}"), Label));
+	PromptText->SetText(Key.IsEmpty() ? Label : FText::Format(NSLOCTEXT("LuxInteraction", "Prompt", "{0}  {1}"), Key, Label));
 }
