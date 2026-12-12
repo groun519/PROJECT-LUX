@@ -457,14 +457,18 @@ void ALuxCharacter::AimStarted(const FInputActionValue& Value)
 {
 	if (Value.Get<bool>())
 	{
-		SetAiming(true);
+		const ULuxGameInstance* Settings = GetGameInstance<ULuxGameInstance>();
+		SetAiming(!Settings || !Settings->bToggleAim || !bLocalAimIntent);
 	}
 }
 
 void ALuxCharacter::AimStopped(const FInputActionValue& Value)
 {
-	(void)Value;
-	SetAiming(false);
+	const ULuxGameInstance* Settings = GetGameInstance<ULuxGameInstance>();
+	if (!Settings || !Settings->bToggleAim)
+	{
+		SetAiming(false);
+	}
 }
 
 void ALuxCharacter::CancelHeldActions()
@@ -604,14 +608,26 @@ void ALuxCharacter::CrouchStarted(const FInputActionValue& Value)
 {
 	if (!DeathState.bIsDead && Value.Get<bool>())
 	{
-		Crouch();
+		const ULuxGameInstance* Settings = GetGameInstance<ULuxGameInstance>();
+		const bool bToggle = Settings && Settings->bToggleCrouch;
+		if (bToggle && GetCharacterMovement()->bWantsToCrouch)
+		{
+			UnCrouch();
+		}
+		else if (!bToggle || GetCharacterMovement()->IsMovingOnGround())
+		{
+			Crouch();
+		}
 	}
 }
 
 void ALuxCharacter::CrouchStopped(const FInputActionValue& Value)
 {
-	(void)Value;
-	UnCrouch();
+	const ULuxGameInstance* Settings = GetGameInstance<ULuxGameInstance>();
+	if (!Settings || !Settings->bToggleCrouch)
+	{
+		UnCrouch();
+	}
 }
 
 void ALuxCharacter::SprintStarted(const FInputActionValue& Value)
@@ -765,7 +781,7 @@ void ALuxCharacter::Look(const FInputActionValue& Value)
 	const FVector2D LookAxis = Value.Get<FVector2D>();
 	const ULuxGameInstance* Settings = GetGameInstance<ULuxGameInstance>();
 	const float Sensitivity = Settings
-		? Settings->GetMouseSensitivity() * (IsAiming() ? Settings->GetAimSensitivity() : 1.0f)
+		? Settings->MouseSensitivity * (IsAiming() ? Settings->AimSensitivity : 1.0f)
 		: 1.0f;
 	AddControllerYawInput(LookAxis.X * Sensitivity);
 	AddControllerPitchInput(LookAxis.Y * Sensitivity);

@@ -2,14 +2,16 @@
 
 #include "Components/AudioComponent.h"
 #include "Framework/LuxDeathmatchGameMode.h"
+#include "Framework/LuxGameInstance.h"
 #include "GameFramework/GameStateBase.h"
-#include "GameFramework/PlayerState.h"
 #include "IOnlineSubsystemEOS.h"
 #include "Interfaces/OnlineIdentityInterface.h"
 #include "Misc/ScopeLock.h"
 #include "OnlineSubsystemNames.h"
 #include "OnlineSubsystemUtils.h"
+#include "Player/LuxPlayerState.h"
 #include "Sound/SoundAttenuation.h"
+#include "Sound/SoundClass.h"
 #include "Sound/SoundWaveProcedural.h"
 #include "VoiceChat.h"
 
@@ -38,7 +40,8 @@ IVoiceChatUser* ULuxProximityVoiceSubsystem::GetCurrentVoiceUser() const
 	{
 		return nullptr;
 	}
-	return static_cast<IOnlineSubsystemEOS*>(Online)->GetVoiceChatUserInterface(*LocalId);
+	IVoiceChatUser* User = static_cast<IOnlineSubsystemEOS*>(Online)->GetVoiceChatUserInterface(*LocalId);
+	return User && User->IsLoggedIn() ? User : nullptr;
 }
 
 void ULuxProximityVoiceSubsystem::BindVoice()
@@ -50,6 +53,84 @@ void ULuxProximityVoiceSubsystem::BindVoice()
 			FOnVoiceChatBeforeRecvAudioRenderedDelegate::FDelegate::CreateUObject(this, &ThisClass::OnUnmixedAudio));
 		MixedHandle = VoiceUser->RegisterOnVoiceChatBeforeRecvMixedAudioRenderedDelegate(
 			FOnVoiceChatBeforeRecvAudioRenderedDelegate::FDelegate::CreateUObject(this, &ThisClass::OnMixedAudio));
+		// The device delegate belongs to the EOS instance and survives re-login.
+		VoiceUser->OnVoiceChatAvailableAudioDevicesChanged().RemoveAll(this);
+		VoiceUser->OnVoiceChatAvailableAudioDevicesChanged().AddUObject(this, &ThisClass::ApplyMicrophoneDevice);
+		PlayerHandle = VoiceUser->OnVoiceChatPlayerAdded().AddUObject(this, &ThisClass::OnPlayerAdded);
+		ApplyMicrophoneLevels();
+		ApplyMicrophoneDevice();
+		ApplyChannelVolumes();
+	}
+}
+
+void ULuxProximityVoiceSubsystem::ApplyChannelVolumes()
+{
+	ApplyOutputVolume();
+	for (const FString& Channel : VoiceUser->GetChannels())
+	{
+		for (const FString& Id : VoiceUser->GetPlayersInChannel(Channel))
+		{
+			OnPlayerAdded(Channel, Id);
+		}
+	}
+}
+
+TArray<FVoiceChatDeviceInfo> ULuxProximityVoiceSubsystem::GetMicrophones() const
+{
+	return VoiceUser ? VoiceUser->GetAvailableInputDeviceInfos() : TArray<FVoiceChatDeviceInfo>();
+}
+
+void ULuxProximityVoiceSubsystem::ApplyMicrophoneDevice()
+{
+	if (VoiceUser)
+	{
+		VoiceUser->SetInputDeviceId(GetWorld()->GetGameInstance<ULuxGameInstance>()->MicrophoneDevice);
+	}
+}
+
+void ULuxProximityVoiceSubsystem::ApplyMicrophoneLevels()
+{
+	if (VoiceUser)
+	{
+		const auto* Settings = GetWorld()->GetGameInstance<ULuxGameInstance>();
+		if (VoiceUser->GetAudioInputDeviceMuted() != Settings->bMicrophoneMuted)
+		{
+			VoiceUser->SetAudioInputDeviceMuted(Settings->bMicrophoneMuted);
+		}
+		VoiceUser->SetAudioInputVolume(Settings->MicrophoneGain);
+	}
+}
+
+void ULuxProximityVoiceSubsystem::ApplyOutputVolume()
+{
+	// Lobby audio bypasses UE. Proximity audio already runs through the Voice class.
+	if (VoiceUser)
+	{
+		const auto* Settings = GetWorld()->GetGameInstance<ULuxGameInstance>();
+		VoiceUser->SetAudioOutputVolume(bUseProximity ? 1.f : Settings->MasterVolume * Settings->VoiceVolume);
+	}
+}
+
+void ULuxProximityVoiceSubsystem::OnPlayerAdded(const FString& ChannelName, const FString& PlayerId)
+{
+	if (VoiceUser && PlayerId != VoiceUser->GetLoggedInPlayerName())
+	{
+		ApplyPlayerVolume(PlayerId);
+	}
+}
+
+void ULuxProximityVoiceSubsystem::ApplyPlayerVolume(const FString& PlayerId)
+{
+	const auto* Settings = GetWorld()->GetGameInstance<ULuxGameInstance>();
+	const float Volume = Settings->GetPlayerVolume(PlayerId);
+	const float LobbyVolume = bUseProximity ? 1.f : Volume;
+	if (VoiceUser && VoiceUser->GetPlayerVolume(PlayerId) != LobbyVolume)
+	{
+		VoiceUser->SetPlayerVolume(PlayerId, LobbyVolume);
+	}
+	if (UAudioComponent* Speaker = Speakers.FindRef(PlayerId); IsValid(Speaker))
+	{
+		Speaker->SetVolumeMultiplier(Volume);
 	}
 }
 
@@ -66,13 +147,9 @@ void ULuxProximityVoiceSubsystem::Tick(float DeltaTime)
 		}
 		ClearSpeakers();
 	}
-	if (!VoiceUser)
-	{
-		BindVoice();
-	}
-
 	const AGameStateBase* GameState = GetWorld()->GetGameState();
 	const bool bIsDeathmatch = GameState && GameState->GameModeClass && GameState->GameModeClass->IsChildOf(ALuxDeathmatchGameMode::StaticClass());
+	const bool bRouteChanged = bUseProximity != bIsDeathmatch;
 	TArray<FLuxVoiceFrame> Frames;
 	{
 		FScopeLock Lock(&AudioLock);
@@ -80,6 +157,14 @@ void ULuxProximityVoiceSubsystem::Tick(float DeltaTime)
 		// Until the game mode is known, do not play unattenuated lobby voice.
 		bMuteMixedAudio = bIsDeathmatch || !GameState || !GameState->GameModeClass;
 		Swap(Frames, PendingFrames);
+	}
+	if (!VoiceUser)
+	{
+		BindVoice();
+	}
+	else if (bRouteChanged)
+	{
+		ApplyChannelVolumes();
 	}
 	if (!bIsDeathmatch)
 	{
@@ -130,14 +215,8 @@ void ULuxProximityVoiceSubsystem::PlayFrame(const FLuxVoiceFrame& Frame)
 	APawn* SpeakerPawn = nullptr;
 	for (const APlayerState* Player : GameState->PlayerArray)
 	{
-		if (!Player || !Player->GetUniqueId().IsValid())
-		{
-			continue;
-		}
-		FString EpicId;
-		FString ProductId;
-		Player->GetUniqueId()->ToString().Split(TEXT("|"), &EpicId, &ProductId);
-		if (ProductId == Frame.PlayerId)
+		const auto* LuxPlayer = Cast<ALuxPlayerState>(Player);
+		if (LuxPlayer && LuxPlayer->GetVoiceId() == Frame.PlayerId)
 		{
 			SpeakerPawn = Player->GetPawn();
 			break;
@@ -168,6 +247,7 @@ void ULuxProximityVoiceSubsystem::PlayFrame(const FLuxVoiceFrame& Frame)
 		Audio = NewObject<UAudioComponent>(SpeakerPawn);
 		Audio->bAutoActivate = false;
 		Audio->bAutoDestroy = false;
+		Audio->SoundClassOverride = GetWorld()->GetGameInstance<ULuxGameInstance>()->GetVoiceClass();
 		Audio->bOverrideAttenuation = true;
 		Audio->AttenuationOverrides.bAttenuate = true;
 		Audio->AttenuationOverrides.bSpatialize = true;
@@ -183,6 +263,7 @@ void ULuxProximityVoiceSubsystem::PlayFrame(const FLuxVoiceFrame& Frame)
 		Wave->Duration = INDEFINITELY_LOOPING_DURATION;
 		Audio->SetSound(Wave);
 		Speakers.Add(Frame.PlayerId, Audio);
+		ApplyPlayerVolume(Frame.PlayerId);
 	}
 
 	TArray<int16> Mono;
@@ -223,6 +304,8 @@ void ULuxProximityVoiceSubsystem::Deinitialize()
 {
 	if (VoiceUser && GetCurrentVoiceUser() == VoiceUser)
 	{
+		VoiceUser->OnVoiceChatAvailableAudioDevicesChanged().RemoveAll(this);
+		VoiceUser->OnVoiceChatPlayerAdded().Remove(PlayerHandle);
 		VoiceUser->UnregisterOnVoiceChatBeforeRecvUnmixedAudioRenderedDelegate(UnmixedHandle);
 		VoiceUser->UnregisterOnVoiceChatBeforeRecvMixedAudioRenderedDelegate(MixedHandle);
 	}

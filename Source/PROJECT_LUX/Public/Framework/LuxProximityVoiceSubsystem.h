@@ -6,6 +6,7 @@
 
 class UAudioComponent;
 class IVoiceChatUser;
+struct FVoiceChatDeviceInfo;
 
 struct FLuxVoiceFrame
 {
@@ -26,9 +27,17 @@ public:
 	virtual void Deinitialize() override;
 	virtual bool DoesSupportWorldType(EWorldType::Type WorldType) const override;
 
+	TArray<FVoiceChatDeviceInfo> GetMicrophones() const;
+	void ApplyMicrophoneDevice();
+	void ApplyMicrophoneLevels();
+	void ApplyOutputVolume();
+	void ApplyPlayerVolume(const FString& PlayerId);
+
 private:
 	IVoiceChatUser* GetCurrentVoiceUser() const;
 	void BindVoice();
+	void ApplyChannelVolumes();
+	void OnPlayerAdded(const FString& ChannelName, const FString& PlayerId);
 	void OnUnmixedAudio(TArrayView<int16> Samples, int32 SampleRate, int32 Channels, bool bIsSilence, const FString& ChannelName, const FString& PlayerId);
 	void OnMixedAudio(TArrayView<int16> Samples, int32 SampleRate, int32 Channels, bool bIsSilence, const FString& ChannelName, const FString& PlayerId);
 	void PlayFrame(const FLuxVoiceFrame& Frame);
@@ -37,6 +46,7 @@ private:
 	IVoiceChatUser* VoiceUser = nullptr;
 	FDelegateHandle UnmixedHandle;
 	FDelegateHandle MixedHandle;
+	FDelegateHandle PlayerHandle;
 	FCriticalSection AudioLock;
 	TArray<FLuxVoiceFrame> PendingFrames;
 	bool bUseProximity = false;

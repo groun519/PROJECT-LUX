@@ -67,6 +67,15 @@
 		},
 		{
 			"Source": {
+				"Text": "되돌리기"
+			},
+			"Translation": {
+				"Text": "Revert"
+			},
+			"Key": "ADFE602676C2BC0749C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
 				"Text": "뒤로"
 			},
 			"Translation": {
@@ -121,6 +130,33 @@
 		},
 		{
 			"Source": {
+				"Text": "마이크"
+			},
+			"Translation": {
+				"Text": "Microphone"
+			},
+			"Key": "ADFE60268B5DFEA849C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "마이크 음소거"
+			},
+			"Translation": {
+				"Text": "Mute Microphone"
+			},
+			"Key": "ADFE6026AF3B3FCB49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "마이크 입력 음량"
+			},
+			"Translation": {
+				"Text": "Microphone Gain"
+			},
+			"Key": "ADFE6026345F4E2549C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
 				"Text": "만들기"
 			},
 			"Translation": {
@@ -136,6 +172,15 @@
 				"Text": "Motion Blur"
 			},
 			"Key": "ADFE602635C463DD49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "받는 음량"
+			},
+			"Translation": {
+				"Text": "Listening Volume"
+			},
+			"Key": "ADFE60261F38008F49C2E99ACB8BA6CD"
 		},
 		{
 			"Source": {
@@ -208,6 +253,15 @@
 				"Text": "Music"
 			},
 			"Key": "ADFE6026CD81950E49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "변경 유지"
+			},
+			"Translation": {
+				"Text": "Keep Changes"
+			},
+			"Key": "ADFE6026402C1AAC49C2E99ACB8BA6CD"
 		},
 		{
 			"Source": {
@@ -355,6 +409,15 @@
 		},
 		{
 			"Source": {
+				"Text": "음성"
+			},
+			"Translation": {
+				"Text": "Voice"
+			},
+			"Key": "ADFE6026FFA6316849C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
 				"Text": "음성 채팅"
 			},
 			"Translation": {
@@ -370,6 +433,15 @@
 				"Text": "Players"
 			},
 			"Key": "C24AA36467C7959449C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "입력 장치"
+			},
+			"Translation": {
+				"Text": "Input Device"
+			},
+			"Key": "ADFE6026FF1CFF3849C2E99ACB8BA6CD"
 		},
 		{
 			"Source": {
@@ -625,6 +697,24 @@
 		},
 		{
 			"Source": {
+				"Text": "플레이어"
+			},
+			"Translation": {
+				"Text": "Player"
+			},
+			"Key": "ADFE60268CE4E22649C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "플레이어별 음량"
+			},
+			"Translation": {
+				"Text": "Player Volume"
+			},
+			"Key": "ADFE6026D87251BB49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
 				"Text": "해상도"
 			},
 			"Translation": {
@@ -862,6 +952,164 @@
 						"Text": "Only the host can start combat."
 					},
 					"Key": "HostStartsCombat"
+				}
+			]
+		},
+		{
+			"Namespace": "LuxSettings",
+			"Children": [
+				{
+					"Source": {
+						"Text": "0%로 설정하면 선택한 플레이어의 목소리가 들리지 않습니다."
+					},
+					"Translation": {
+						"Text": "Set to 0% to mute this player."
+					},
+					"Key": "VoiceHint"
+				},
+				{
+					"Source": {
+						"Text": "{0}초 후 원래 화면으로 돌아갑니다."
+					},
+					"Translation": {
+						"Text": "Reverting in {0} seconds."
+					},
+					"Key": "Countdown"
+				},
+				{
+					"Source": {
+						"Text": "끔"
+					},
+					"Translation": {
+						"Text": "Off"
+					},
+					"Key": "Off"
+				},
+				{
+					"Source": {
+						"Text": "낮음"
+					},
+					"Translation": {
+						"Text": "Low"
+					},
+					"Key": "Low"
+				},
+				{
+					"Source": {
+						"Text": "높음"
+					},
+					"Translation": {
+						"Text": "High"
+					},
+					"Key": "High"
+				},
+				{
+					"Source": {
+						"Text": "누르고 있기"
+					},
+					"Translation": {
+						"Text": "Hold"
+					},
+					"Key": "Hold"
+				},
+				{
+					"Source": {
+						"Text": "눌러서 전환"
+					},
+					"Translation": {
+						"Text": "Toggle"
+					},
+					"Key": "Toggle"
+				},
+				{
+					"Source": {
+						"Text": "매우 높음"
+					},
+					"Translation": {
+						"Text": "Very High"
+					},
+					"Key": "VeryHigh"
+				},
+				{
+					"Source": {
+						"Text": "방에 다른 플레이어가 있으면 음량을 조절할 수 있습니다."
+					},
+					"Translation": {
+						"Text": "You can adjust individual volumes when other players are in the room."
+					},
+					"Key": "VoiceEmpty"
+				},
+				{
+					"Source": {
+						"Text": "보통"
+					},
+					"Translation": {
+						"Text": "Medium"
+					},
+					"Key": "Medium"
+				},
+				{
+					"Source": {
+						"Text": "사용자 설정"
+					},
+					"Translation": {
+						"Text": "Custom"
+					},
+					"Key": "Custom"
+				},
+				{
+					"Source": {
+						"Text": "시스템 기본값"
+					},
+					"Translation": {
+						"Text": "System Default"
+					},
+					"Key": "SystemDefault"
+				},
+				{
+					"Source": {
+						"Text": "전체 화면"
+					},
+					"Translation": {
+						"Text": "Fullscreen"
+					},
+					"Key": "Fullscreen"
+				},
+				{
+					"Source": {
+						"Text": "제한 없음"
+					},
+					"Translation": {
+						"Text": "Unlimited"
+					},
+					"Key": "Unlimited"
+				},
+				{
+					"Source": {
+						"Text": "창 모드"
+					},
+					"Translation": {
+						"Text": "Windowed"
+					},
+					"Key": "Window"
+				},
+				{
+					"Source": {
+						"Text": "켬"
+					},
+					"Translation": {
+						"Text": "On"
+					},
+					"Key": "On"
+				},
+				{
+					"Source": {
+						"Text": "테두리 없는 창"
+					},
+					"Translation": {
+						"Text": "Borderless"
+					},
+					"Key": "Borderless"
 				}
 			]
 		},
