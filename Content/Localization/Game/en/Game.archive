@@ -22,12 +22,39 @@
 		},
 		{
 			"Source": {
+				"Text": "게임 모드"
+			},
+			"Translation": {
+				"Text": "Mode"
+			},
+			"Key": "2F1C8F81EFE7E1D749C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "경기 재시작"
+			},
+			"Translation": {
+				"Text": "Restart Match"
+			},
+			"Key": "A27FC929334D97CC49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
 				"Text": "계속하기"
 			},
 			"Translation": {
 				"Text": "Resume"
 			},
 			"Key": "A27FC929FF0D801249C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "공통 설정"
+			},
+			"Translation": {
+				"Text": "Room Settings"
+			},
+			"Key": "2F1C8F813464F86049C2E99ACB8BA6CD"
 		},
 		{
 			"Source": {
@@ -67,6 +94,24 @@
 		},
 		{
 			"Source": {
+				"Text": "데스매치 설정"
+			},
+			"Translation": {
+				"Text": "Deathmatch Settings"
+			},
+			"Key": "2F1C8F81905DF42749C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "뒤로"
+			},
+			"Translation": {
+				"Text": "Back"
+			},
+			"Key": "A27FC929BD7ECC2149C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
 				"Text": "뒤로"
 			},
 			"Translation": {
@@ -103,6 +148,24 @@
 		},
 		{
 			"Source": {
+				"Text": "로비 복귀"
+			},
+			"Translation": {
+				"Text": "Return to Lobby"
+			},
+			"Key": "A27FC9295844F4EF49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "로비 복귀"
+			},
+			"Translation": {
+				"Text": "Return to Lobby"
+			},
+			"Key": "A27FC929F52B234249C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
 				"Text": "마우스"
 			},
 			"Translation": {
@@ -130,12 +193,30 @@
 		},
 		{
 			"Source": {
+				"Text": "맵"
+			},
+			"Translation": {
+				"Text": "Map"
+			},
+			"Key": "2F1C8F81B66A2F9B49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
 				"Text": "모션 블러"
 			},
 			"Translation": {
 				"Text": "Motion Blur"
 			},
 			"Key": "ADFE602635C463DD49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "목표 점수"
+			},
+			"Translation": {
+				"Text": "Score Limit"
+			},
+			"Key": "2F1C8F81BF6B44F849C2E99ACB8BA6CD"
 		},
 		{
 			"Source": {
@@ -157,12 +238,48 @@
 		},
 		{
 			"Source": {
+				"Text": "방 관리"
+			},
+			"Translation": {
+				"Text": "Manage Room"
+			},
+			"Key": "A27FC929026F965F49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "방 관리"
+			},
+			"Translation": {
+				"Text": "Manage Room"
+			},
+			"Key": "A27FC9298DF7101349C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "방 관리"
+			},
+			"Translation": {
+				"Text": "Manage Room"
+			},
+			"Key": "A27FC929BFD88F9249C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
 				"Text": "방 나가기"
 			},
 			"Translation": {
 				"Text": "Leave Room"
 			},
 			"Key": "A27FC92915A02E2849C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "방 나가기"
+			},
+			"Translation": {
+				"Text": "Leave Room"
+			},
+			"Key": "A27FC92963AF997849C2E99ACB8BA6CD"
 		},
 		{
 			"Source": {
@@ -202,12 +319,30 @@
 		},
 		{
 			"Source": {
+				"Text": "방장의 결정을 기다리는 중"
+			},
+			"Translation": {
+				"Text": "Waiting for the host"
+			},
+			"Key": "A27FC929F176148D49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
 				"Text": "배경 음악"
 			},
 			"Translation": {
 				"Text": "Music"
 			},
 			"Key": "ADFE6026CD81950E49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "부활 시간 (초)"
+			},
+			"Translation": {
+				"Text": "Respawn (s)"
+			},
+			"Key": "2F1C8F81C14E214149C2E99ACB8BA6CD"
 		},
 		{
 			"Source": {
@@ -280,6 +415,15 @@
 				"Text": "VSync"
 			},
 			"Key": "ADFE6026AFBFBEA849C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "순위    플레이어"
+			},
+			"Translation": {
+				"Text": "Rank    Player"
+			},
+			"Key": "A27FC9299A05EC0949C2E99ACB8BA6CD"
 		},
 		{
 			"Source": {
@@ -382,12 +526,30 @@
 		},
 		{
 			"Source": {
+				"Text": "재경기"
+			},
+			"Translation": {
+				"Text": "Rematch"
+			},
+			"Key": "A27FC9294E12735749C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
 				"Text": "재장전"
 			},
 			"Translation": {
 				"Text": "Reload"
 			},
 			"Key": "ADFE6026BAFB5D6749C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "적용"
+			},
+			"Translation": {
+				"Text": "Apply"
+			},
+			"Key": "A27FC929F1B44EE749C2E99ACB8BA6CD"
 		},
 		{
 			"Source": {
@@ -400,12 +562,12 @@
 		},
 		{
 			"Source": {
-				"Text": "전투 시작"
+				"Text": "점수"
 			},
 			"Translation": {
-				"Text": "Start Combat"
+				"Text": "Score"
 			},
-			"Key": "A27FC929B9317EA149C2E99ACB8BA6CD"
+			"Key": "A27FC929C394184849C2E99ACB8BA6CD"
 		},
 		{
 			"Source": {
@@ -463,6 +625,15 @@
 		},
 		{
 			"Source": {
+				"Text": "중도 참가"
+			},
+			"Translation": {
+				"Text": "Late Join"
+			},
+			"Key": "2F1C8F81F806B87749C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
 				"Text": "참가"
 			},
 			"Translation": {
@@ -487,6 +658,15 @@
 				"Text": "Join Code"
 			},
 			"Key": "C24AA3640835FC3D49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
+				"Text": "취소"
+			},
+			"Translation": {
+				"Text": "Cancel"
+			},
+			"Key": "A27FC92983CAACD749C2E99ACB8BA6CD"
 		},
 		{
 			"Source": {
@@ -652,6 +832,15 @@
 		},
 		{
 			"Source": {
+				"Text": "확인"
+			},
+			"Translation": {
+				"Text": "Confirm"
+			},
+			"Key": "A27FC929E716085F49C2E99ACB8BA6CD"
+		},
+		{
+			"Source": {
 				"Text": "효과음"
 			},
 			"Translation": {
@@ -713,12 +902,75 @@
 						"Text": "Experiment Control"
 					},
 					"Key": "LobbyTerminal"
+				},
+				{
+					"Source": {
+						"Text": "전투 시작"
+					},
+					"Translation": {
+						"Text": "Start Combat"
+					},
+					"Key": "LabDoor"
 				}
 			]
 		},
 		{
 			"Namespace": "LuxMenu",
 			"Children": [
+				{
+					"Source": {
+						"Text": "KILLS"
+					},
+					"Translation": {
+						"Text": "KILLS"
+					},
+					"Key": "Kills"
+				},
+				{
+					"Source": {
+						"Text": "KILLS   /   {0}"
+					},
+					"Translation": {
+						"Text": "KILLS   /   {0}"
+					},
+					"Key": "KillLimit"
+				},
+				{
+					"Source": {
+						"Text": "{0} 승리"
+					},
+					"Translation": {
+						"Text": "{0} wins"
+					},
+					"Key": "Winner"
+				},
+				{
+					"Source": {
+						"Text": "경기를 종료하고 모두 로비로 돌아갈까요?"
+					},
+					"Translation": {
+						"Text": "End the match and return everyone to the lobby?"
+					},
+					"Key": "ToLobby"
+				},
+				{
+					"Source": {
+						"Text": "대형   /   Freight"
+					},
+					"Translation": {
+						"Text": "Large   /   Freight"
+					},
+					"Key": "LargeMap"
+				},
+				{
+					"Source": {
+						"Text": "데스매치"
+					},
+					"Translation": {
+						"Text": "Deathmatch"
+					},
+					"Key": "Deathmatch"
+				},
 				{
 					"Source": {
 						"Text": "로그인 중..."
@@ -754,6 +1006,33 @@
 						"Text": "Sign-in failed."
 					},
 					"Key": "SearchLoginFailed"
+				},
+				{
+					"Source": {
+						"Text": "맵을 변경하고 점수를 초기화할까요?"
+					},
+					"Translation": {
+						"Text": "Change the map and reset all scores?"
+					},
+					"Key": "ChangeMap"
+				},
+				{
+					"Source": {
+						"Text": "맵을 불러올 수 없습니다."
+					},
+					"Translation": {
+						"Text": "Unable to load the map."
+					},
+					"Key": "TravelFailed"
+				},
+				{
+					"Source": {
+						"Text": "무제한"
+					},
+					"Translation": {
+						"Text": "Unlimited"
+					},
+					"Key": "Unlimited"
 				},
 				{
 					"Source": {
@@ -838,12 +1117,48 @@
 				},
 				{
 					"Source": {
+						"Text": "방장만 사용할 수 있습니다."
+					},
+					"Translation": {
+						"Text": "Only the host can use this."
+					},
+					"Key": "HostOnly"
+				},
+				{
+					"Source": {
+						"Text": "소형   /   Clinic"
+					},
+					"Translation": {
+						"Text": "Small   /   Clinic"
+					},
+					"Key": "SmallMap"
+				},
+				{
+					"Source": {
 						"Text": "이름 없는 방"
 					},
 					"Translation": {
 						"Text": "Unnamed Room"
 					},
 					"Key": "UnnamedRoom"
+				},
+				{
+					"Source": {
+						"Text": "중형   /   Transfer"
+					},
+					"Translation": {
+						"Text": "Medium   /   Transfer"
+					},
+					"Key": "MediumMap"
+				},
+				{
+					"Source": {
+						"Text": "차단"
+					},
+					"Translation": {
+						"Text": "Block"
+					},
+					"Key": "Deny"
 				},
 				{
 					"Source": {
@@ -856,12 +1171,21 @@
 				},
 				{
 					"Source": {
-						"Text": "호스트만 전투를 시작할 수 있습니다."
+						"Text": "허용"
 					},
 					"Translation": {
-						"Text": "Only the host can start combat."
+						"Text": "Allow"
 					},
-					"Key": "HostStartsCombat"
+					"Key": "Allow"
+				},
+				{
+					"Source": {
+						"Text": "현재 점수를 초기화하고 다시 시작할까요?"
+					},
+					"Translation": {
+						"Text": "Restart the match and reset all scores?"
+					},
+					"Key": "Restart"
 				}
 			]
 		},

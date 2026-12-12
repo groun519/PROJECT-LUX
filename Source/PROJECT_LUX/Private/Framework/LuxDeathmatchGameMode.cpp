@@ -1,9 +1,40 @@
 #include "Framework/LuxDeathmatchGameMode.h"
 
+#include "EngineUtils.h"
+#include "Environment/LuxExplosiveCanister.h"
+#include "Framework/LuxDeathmatchGameState.h"
+#include "Framework/LuxSessionSubsystem.h"
 #include "GameFramework/PlayerState.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Player/LuxCharacter.h"
+#include "Player/LuxDeathmatchPlayerController.h"
 #include "TimerManager.h"
 #include "Weapons/LuxRevolver.h"
+
+ALuxDeathmatchGameMode::ALuxDeathmatchGameMode()
+{
+	GameStateClass = ALuxDeathmatchGameState::StaticClass();
+}
+
+void ALuxDeathmatchGameMode::InitGameState()
+{
+	Super::InitGameState();
+	GetGameState<ALuxDeathmatchGameState>()->ScoreLimit = GetGameInstance()->GetSubsystem<ULuxSessionSubsystem>()->Deathmatch.ScoreLimit;
+}
+
+bool ALuxDeathmatchGameMode::HasMatchEnded() const
+{
+	return GameState && GameState->HasMatchEnded();
+}
+
+FString ALuxDeathmatchGameMode::InitNewPlayer(APlayerController* Player, const FUniqueNetIdRepl& UniqueId, const FString& Options, const FString& Portal)
+{
+	if (HasMatchEnded() || (!Player->IsLocalController() && !GetGameInstance()->GetSubsystem<ULuxSessionSubsystem>()->bAllowJoinInProgress))
+	{
+		return TEXT("MatchClosed");
+	}
+	return Super::InitNewPlayer(Player, UniqueId, Options, Portal);
+}
 
 bool ALuxDeathmatchGameMode::ShouldSpawnAtStartSpot(AController* Player)
 {
@@ -36,28 +67,66 @@ void ALuxDeathmatchGameMode::FinishRestartPlayer(AController* NewPlayer, const F
 
 void ALuxDeathmatchGameMode::HandleCharacterDied(ALuxCharacter* Character, AController* Killer)
 {
+	if (HasMatchEnded())
+	{
+		return;
+	}
 	AController* Victim = Character->GetController();
 	if (Killer && Killer != Victim && Killer->PlayerState)
 	{
 		Killer->PlayerState->SetScore(Killer->PlayerState->GetScore() + 1.0f);
+		const int32 Limit = GetGameState<ALuxDeathmatchGameState>()->ScoreLimit;
+		if (Limit > 0 && Killer->PlayerState->GetScore() >= Limit)
+		{
+			FinishMatch();
+			return;
+		}
 	}
 
-	TWeakObjectPtr<AController> WeakVictim = Victim;
-	TWeakObjectPtr<ALuxCharacter> WeakCharacter = Character;
-	FTimerHandle RespawnTimer;
-	GetWorldTimerManager().SetTimer(RespawnTimer, FTimerDelegate::CreateWeakLambda(this, [this, WeakVictim, WeakCharacter]()
+	const int32 Delay = GetGameInstance()->GetSubsystem<ULuxSessionSubsystem>()->Deathmatch.RespawnSeconds;
+	if (ALuxDeathmatchPlayerController* Player = Cast<ALuxDeathmatchPlayerController>(Victim))
 	{
-		AController* Controller = WeakVictim.Get();
-		ALuxCharacter* OldCharacter = WeakCharacter.Get();
-		if (Controller && OldCharacter && Controller->GetPawn() == OldCharacter)
+		Player->ClientStartRespawn(GameState->GetServerWorldTimeSeconds() + Delay, Delay);
+	}
+	FTimerHandle RespawnTimer;
+	GetWorldTimerManager().SetTimer(RespawnTimer, FTimerDelegate::CreateUObject(this, &ThisClass::Respawn,
+		TWeakObjectPtr<AController>(Victim), TWeakObjectPtr<ALuxCharacter>(Character)), Delay, false);
+}
+
+void ALuxDeathmatchGameMode::Respawn(TWeakObjectPtr<AController> Victim, TWeakObjectPtr<ALuxCharacter> OldCharacter)
+{
+	if (!OldCharacter.IsValid() || HasMatchEnded())
+	{
+		return;
+	}
+	const bool bRestart = Victim.IsValid() && Victim->GetPawn() == OldCharacter.Get();
+	if (bRestart)
+	{
+		Victim->UnPossess();
+	}
+	OldCharacter->Destroy();
+	if (bRestart)
+	{
+		RestartPlayer(Victim.Get());
+	}
+}
+
+void ALuxDeathmatchGameMode::FinishMatch()
+{
+	GetGameState<ALuxDeathmatchGameState>()->FinishMatch();
+	GetGameInstance()->GetSubsystem<ULuxSessionSubsystem>()->SetRoomOpen(false);
+	GetWorldTimerManager().ClearAllTimersForObject(this);
+	for (TActorIterator<ALuxCharacter> It(GetWorld()); It; ++It)
+	{
+		It->SetCanBeDamaged(false);
+		if (!It->IsDead())
 		{
-			Controller->UnPossess();
-			OldCharacter->Destroy();
-			RestartPlayer(Controller);
+			It->GetCharacterMovement()->DisableMovement();
 		}
-		else if (OldCharacter)
-		{
-			OldCharacter->Destroy();
-		}
-	}), 3.0f, false);
+	}
+	for (TActorIterator<ALuxExplosiveCanister> It(GetWorld()); It; ++It)
+	{
+		It->SetCanBeDamaged(false);
+		GetWorldTimerManager().ClearAllTimersForObject(*It);
+	}
 }

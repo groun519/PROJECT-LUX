@@ -60,17 +60,25 @@ void ALuxPlayerController::SetupInputComponent()
 	}
 }
 
+void ALuxPlayerController::OpenLobbyTerminal(bool bStartCombat)
+{
+	OpenInGameMenu();
+	if (InGameMenu)
+	{
+		InGameMenu->OpenLobbyTerminal(bStartCombat);
+	}
+}
+
+void ALuxPlayerController::ShowMatchResult()
+{
+	OpenInGameMenu();
+	if (InGameMenu)
+	{
+		InGameMenu->ShowResult();
+	}
+}
+
 void ALuxPlayerController::OpenInGameMenu()
-{
-	ShowInGameMenu(false);
-}
-
-void ALuxPlayerController::OpenLobbyTerminal()
-{
-	ShowInGameMenu(true);
-}
-
-void ALuxPlayerController::ShowInGameMenu(bool bFromLobbyTerminal)
 {
 	if (!IsLocalController() || !InGameMenuClass || (InGameMenu && InGameMenu->IsInViewport()))
 	{
@@ -80,7 +88,6 @@ void ALuxPlayerController::ShowInGameMenu(bool bFromLobbyTerminal)
 	{
 		InGameMenu = CreateWidget<ULuxInGameMenuWidget>(this, InGameMenuClass);
 	}
-	InGameMenu->SetLobbyTerminalContext(bFromLobbyTerminal);
 	InGameMenu->AddToViewport(100);
 	FocusedInteractable.Reset();
 	if (InteractionPrompt)

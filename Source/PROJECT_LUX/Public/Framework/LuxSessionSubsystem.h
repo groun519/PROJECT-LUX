@@ -6,6 +6,13 @@
 
 class UWorld;
 
+struct FLuxDeathmatchSettings
+{
+	TSoftObjectPtr<UWorld> Map;
+	int32 ScoreLimit = 0;
+	int32 RespawnSeconds = 3;
+};
+
 USTRUCT(BlueprintType)
 struct PROJECT_LUX_API FLuxSessionSearchResult
 {
@@ -108,6 +115,12 @@ public:
 	bool IsOperationInProgress() const;
 
 	FString GetActiveRoomName() const;
+
+	// Only the listen host carries room settings across map travel.
+	FLuxDeathmatchSettings Deathmatch;
+	bool bAllowJoinInProgress = true;
+	bool TravelToRoomMap(const TSoftObjectPtr<UWorld>& Map, bool bOpen);
+	void SetRoomOpen(bool bOpen);
 
 	UPROPERTY(BlueprintAssignable, Category = "Session")
 	FLuxCreateSessionCompleteSignature OnCreateSessionComplete;
