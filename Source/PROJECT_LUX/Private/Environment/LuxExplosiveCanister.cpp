@@ -2,10 +2,12 @@
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/DamageEvents.h"
+#include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Net/UnrealNetwork.h"
 #include "NiagaraFunctionLibrary.h"
 #include "Player/LuxCharacter.h"
+#include "TimerManager.h"
 
 ALuxExplosiveCanister::ALuxExplosiveCanister()
 {
@@ -24,7 +26,7 @@ void ALuxExplosiveCanister::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>
 
 float ALuxExplosiveCanister::TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
 {
-	if (!HasAuthority() || bExploded || DamageAmount <= 0.0f || !DamageEvent.IsOfType(FPointDamageEvent::ClassID))
+	if (!HasAuthority() || !CanBeDamaged() || bExploded || DamageAmount <= 0.0f || !DamageEvent.IsOfType(FPointDamageEvent::ClassID))
 	{
 		return 0.0f;
 	}
@@ -34,6 +36,8 @@ float ALuxExplosiveCanister::TakeDamage(float DamageAmount, const FDamageEvent& 
 	OnRep_Exploded();
 	MulticastExplosion(Origin);
 	ForceNetUpdate();
+	FTimerHandle RespawnTimer;
+	GetWorldTimerManager().SetTimer(RespawnTimer, this, &ThisClass::TryRespawn, 60.0f);
 
 	// This first radius test does not account for walls between the blast and a player.
 	for (TActorIterator<ALuxCharacter> It(GetWorld()); It; ++It)
@@ -60,13 +64,24 @@ float ALuxExplosiveCanister::TakeDamage(float DamageAmount, const FDamageEvent& 
 	return DamageAmount;
 }
 
+void ALuxExplosiveCanister::TryRespawn()
+{
+	if (GetWorld()->OverlapAnyTestByObjectType(Mesh->Bounds.Origin, FQuat::Identity,
+		FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeBox(Mesh->Bounds.BoxExtent)))
+	{
+		FTimerHandle RetryTimer;
+		GetWorldTimerManager().SetTimer(RetryTimer, this, &ThisClass::TryRespawn, 1.0f);
+		return;
+	}
+	bExploded = false;
+	OnRep_Exploded();
+	ForceNetUpdate();
+}
+
 void ALuxExplosiveCanister::OnRep_Exploded()
 {
-	if (bExploded)
-	{
-		Mesh->SetVisibility(false);
-		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	}
+	Mesh->SetVisibility(!bExploded);
+	Mesh->SetCollisionEnabled(bExploded ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
 }
 
 void ALuxExplosiveCanister::MulticastExplosion_Implementation(FVector_NetQuantize Location)
